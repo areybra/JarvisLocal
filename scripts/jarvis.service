@@ -1,0 +1,19 @@
+[Unit]
+Description=J.A.R.V.I.S. SMK Nurul Jadid booth local voice assistant
+After=network.target ollama.service
+Wants=ollama.service
+
+[Service]
+Type=simple
+# Sesuaikan WorkingDirectory dan User dengan lokasi proyek di mesin booth.
+WorkingDirectory=/home/areybra/AREYBRA/project/Faster-Local-Voice-AI
+User=areybra
+ExecStart=/home/areybra/AREYBRA/project/Faster-Local-Voice-AI/.venv/bin/python server.py
+Environment=PYTHONUNBUFFERED=1
+Restart=always
+RestartSec=3
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

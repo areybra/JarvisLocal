@@ -1,0 +1,21 @@
+[Unit]
+Description=J.A.R.V.I.S. continuous online knowledge harvester (SMK Nurul Jadid & global)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+# Sesuaikan WorkingDirectory dan User dengan lokasi proyek di mesin yang online.
+# Hentikan service ini (sudo systemctl disable --now jarvis-learner.service) saat
+# booth beroperasi 100% offline agar tidak ada panggilan jaringan keluar.
+WorkingDirectory=/home/areybra/AREYBRA/project/Faster-Local-Voice-AI
+User=areybra
+ExecStart=/home/areybra/AREYBRA/project/Faster-Local-Voice-AI/.venv/bin/python scripts/continuous_learn.py
+Environment=PYTHONUNBUFFERED=1
+Restart=always
+RestartSec=15
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

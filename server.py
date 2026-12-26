@@ -1,348 +1,679 @@
-# Copyright (c) 2025 m15.ai
-# 
-# License: MIT
-#
-# Description:
-#
-# This is a real-time, local voice AI system optimized to run on an 8GB Ubuntu
-# laptop with no GPU, achieving less than 1 second STT to TTS latency. It
-# leverages a WebSocket client/server architecture, utilizes Gemma3:1b via
-# Ollama for the language model, Vosk for offline speech-to-text, and Piper for
-# text-to-speech. The system also employs JACK/PipeWire for low-latency I/O.
-# The project aims for full localization with interruptions still on the roadmap.
+"""J.A.R.V.I.S. local voice assistant server for the SMK Nurul Jadid expo booth.
 
+Serves the fullscreen Web HUD and a localhost WebSocket endpoint that orchestrates
+faster-whisper (STT), Ollama (LLM), and Piper (TTS) with push-to-talk input.
+"""
+
+from __future__ import annotations
+
+import argparse
 import asyncio
-import websockets
+import contextlib
 import json
-import re
+import logging
 import os
 import time
-from vosk import Model, KaldiRecognizer
-from utils import load_config
-from utils import get_voice_sample_rate
-import numpy as np
+from contextlib import asynccontextmanager
+from typing import Any
 
-RATE = 16000
-CHANNELS = 1
-MODEL_PATH = "vosk-model"
-PIPER_PATH = "/home/m15/bin/piper/piper"
+from fastapi import FastAPI, WebSocket, WebSocketDisconnect
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
 
-LOW_EFFORT_UTTERANCES = {"huh", "uh", "um", "erm", "hmm", "he's", "but", "the"}
+from engine import CachedResponse, CachedSentence, JarvisEngine, ResponseCache
+from utils import (
+    build_messages,
+    clean_for_display,
+    clean_for_speech,
+    extract_sentence,
+    initial_prompt_for_stt,
+    load_all_knowledge,
+    load_config,
+    load_global_knowledge,
+    load_knowledge,
+    resolve_path,
+    sanitize_stream_token,
+)
 
-vosk_model = Model(MODEL_PATH)
+log = logging.getLogger("jarvis.server")
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+STATIC_DIR = os.path.join(BASE_DIR, "static")
+AUDIO_CHUNK_BYTES = 16384
 
-# Configuration constants for TTS streaming
-FLUSH_INTERVAL = 0.2  # Time (seconds) to wait before flushing response text to TTS
-MAX_RESPONSE_LENGTH = 75  # Maximum characters in response text before flushing to TTS
-MIN_BATCH_SENTENCES = 1  # Minimum number of sentences to batch before processing
-BATCH_FLUSH_INTERVAL = 0.75  # Time (seconds) to wait before flushing batched sentences
 
-def clean_response(text):
-    # Normalize apostrophes and quotes
-    text = text.replace('’', "'").replace('`', "'").replace("''", "'")
-    # Remove emojis
-    text = re.sub(r'[\U0001F000-\U0001FFFF\U00002700-\U000027BF\U00002600-\U000026FF]+', '', text)
-    text = re.sub(r"[\*]+", '', text)
-    text = re.sub(r"\(.*?\)", '', text)
-    text = re.sub(r"<.*?>", '', text)
-    text = text.replace('\n', ' ').strip()
-    # Normalize multiple spaces, preserve single spaces
-    text = re.sub(r'\s{2,}', ' ', text)
-    # Ensure no extra spaces before punctuation
-    text = re.sub(r'\s+([.?!])', r'\1', text)
-    # Fix contractions (e.g., "don ' t" → "don't")
-    text = re.sub(r"(\w+)\s*'\s*(\w+)", r"\1'\2", text)
-    # Insert space after sentence-ending punctuation if missing
-    text = re.sub(r'([.!?])([^\s.!?])', r'\1 \2', text)
-    # Handle colons: ensure space before and after, unless part of a time (e.g., 12:30)
-    text = re.sub(r'(?<!\d):(?!\d)', r' : ', text)  # Add spaces around colons not in numbers
-    # Remove any resulting double spaces from colon spacing
-    text = re.sub(r'\s{2,}', ' ', text)
-    return text
+def _rss_mb() -> float | None:
+    try:
+        with open("/proc/self/status", "r", encoding="utf-8") as handle:
+            for line in handle:
+                if line.startswith("VmRSS:"):
+                    return round(int(line.split()[1]) / 1024.0, 1)
+    except Exception:
+        return None
+    return None
 
-def split_sentences(text):
-    # Custom sentence splitter: split on .!? followed by space or end, excluding abbreviations
-    sentence_endings = r'(?<=[.!?])(?:\s+|$)(?!(?:Mr|Mrs|Ms|Dr|Sr|Jr|Prof|St|Ave|Inc|Corp|[0-9])\.)'
-    sentences = [s.strip() for s in re.split(sentence_endings, text) if s.strip()]
-    # Ensure space after sentence-ending punctuation
-    result = []
-    for i, sentence in enumerate(sentences):
-        if i < len(sentences) - 1 and not sentence.endswith((' ', '\n')):
-            sentence += ' '
-        result.append(sentence)
-    return result
 
-async def monitor_piper_stderr(stderr_pipe):
-    while True:
-        line = await stderr_pipe.readline()
-        if not line:
-            break
-        #print(f"\033[38;5;196m[Piper STDERR] {line.decode().strip()}\033[0m")
+def _system_used_mb() -> float | None:
+    try:
+        values: dict[str, int] = {}
+        with open("/proc/meminfo", "r", encoding="utf-8") as handle:
+            for line in handle:
+                key, raw = line.split(":", 1)
+                values[key] = int(raw.strip().split()[0])
+        total_kb = values.get("MemTotal", 0)
+        available_kb = values.get("MemAvailable", 0)
+        if total_kb:
+            return round((total_kb - available_kb) / 1024.0, 1)
+    except Exception:
+        return None
+    return None
 
-async def query_ollama(model, messages):
-    payload = {
-        "model": model,
-        "messages": messages,
-        "stream": False
-    }
-    proc = await asyncio.create_subprocess_exec(
-        'curl', '-s', '-X', 'POST', 'http://localhost:11434/api/chat',
-        '-H', 'Content-Type: application/json',
-        '-d', json.dumps(payload),
-        stdout=asyncio.subprocess.PIPE,
-        stderr=asyncio.subprocess.PIPE
-    )
-    stdout, stderr = await proc.communicate()
-    if stderr:
-        print(f"\033[38;5;196m[Ollama Query STDERR] {stderr.decode().strip()}\033[0m")
-    result = json.loads(stdout)
-    response = result['message']['content']
-    print(f"\033[38;5;200m[Debug] Raw Ollama response: '{response}'\033[0m")
-    return clean_response(response)
 
-async def stream_ollama_response(model, messages):
-    payload = {
-        "model": model,
-        "messages": messages,
-        "options": {"num_ctx": 2048, "temperature": 0.7, "top_k": 40},  # Limit context window, reduce randomness for faster output
-        "stream": True
-    }
-    proc = await asyncio.create_subprocess_exec(
-        'curl', '-N', '-s', '-X', 'POST', 'http://localhost:11434/api/chat',
-        '-H', 'Content-Type: application/json',
-        '-d', json.dumps(payload),
-        stdout=asyncio.subprocess.PIPE,
-        stderr=asyncio.subprocess.PIPE
-    )
-    async for line in proc.stdout:
-        chunk = line.decode().strip()
-        if not chunk:
-            continue
+class JarvisSession:
+    """One browser connection: push-to-talk capture and turn orchestration."""
+
+    def __init__(self, app: FastAPI, websocket: WebSocket) -> None:
+        self.app = app
+        self.ws = websocket
+        self.config: dict[str, Any] = app.state.config
+        self.knowledge: dict[str, Any] = app.state.knowledge
+        self.global_knowledge: dict[str, Any] = app.state.global_knowledge
+        self.engine: JarvisEngine = app.state.engine
+        self.turn_lock: asyncio.Lock = app.state.turn_lock
+        self._send_lock = asyncio.Lock()
+        self.state = "IDLE"
+        self.listening = False
+        self.audio = bytearray()
+        self.too_long = False
+        self.task: asyncio.Task | None = None
+        self.playback_event = asyncio.Event()
+        self.history: list[dict[str, str]] = []
+        self.turn_count = 0
+        self.max_audio_bytes = int(self.config.get("max_audio_seconds", 30)) * 16000 * 2
+
+    # ---- sending helpers -------------------------------------------------
+    async def send_json(self, payload: dict[str, Any]) -> None:
+        async with self._send_lock:
+            await self.ws.send_text(json.dumps(payload, ensure_ascii=False))
+
+    async def send_bytes(self, data: bytes) -> None:
+        async with self._send_lock:
+            await self.ws.send_bytes(data)
+
+    async def send_state(self, state: str, detail: str = "") -> None:
+        self.state = state
+        await self.send_json({"type": "state", "state": state, "detail": detail})
+
+    async def send_notice(self, text: str) -> None:
+        await self.send_json({"type": "notice", "message": text})
+
+    # ---- connection lifecycle -------------------------------------------
+    async def run(self) -> None:
         try:
-            json_chunk = json.loads(chunk)
-            token = json_chunk.get("message", {}).get("content", "")
-            #print(f"\033[38;5;200m[Debug] Raw token: '{token}'\033[0m")
-            await asyncio.sleep(0.01)  # Yield to event loop to prevent starvation of other coroutines (e.g., TTS processing)
-            token = re.sub(r'[\U0001F000-\U0001FFFF\U00002700-\U000027BF\U00002600-\U000026FF]+', '', token)
-            token = token.replace('’', "'").replace('`', "'").replace("''", "'")
-            if token:
-                yield token
-        except json.JSONDecodeError as e:
-            print(f"\033[38;5;196m[Ollama Error] JSON decode error: {e}, chunk: {chunk}\033[0m")
-            continue
-    stderr, _ = await proc.communicate()
-    if stderr:
-        print(f"\033[38;5;196m[Ollama STDERR] {stderr.decode().strip()}\033[0m")
-    await proc.wait()
+            knowledge = getattr(self.app.state, "knowledge", self.knowledge)
+            await self.send_json(
+                {
+                    "type": "config",
+                    "booth_name": self.config.get("booth_name")
+                    or knowledge.get("name", ""),
+                    "knowledge_name": knowledge.get("name", ""),
+                    "sample_rate": 16000,
+                    "max_audio_seconds": int(self.config.get("max_audio_seconds", 30)),
+                    "idle_caption": "SISTEM SIAGA — TAHAN SPASI UNTUK BERTANYA",
+                }
+            )
+            await self.send_state("IDLE")
+            while True:
+                message = await self.ws.receive()
+                msg_type = message.get("type")
+                if msg_type == "websocket.disconnect":
+                    break
+                data = message.get("bytes")
+                if data is not None:
+                    await self._on_audio(data)
+                    continue
+                text = message.get("text")
+                if text is not None:
+                    await self._on_text(text)
+        except WebSocketDisconnect:
+            pass
+        except Exception as exc:
+            log.debug("Session ended: %s", exc)
+        finally:
+            self.listening = False
+            self.audio.clear()
+            task = self.task
+            if task is not None and not task.done():
+                task.cancel()
+                with contextlib.suppress(BaseException):
+                    await task
+            self.task = None
 
-async def stream_tts(text, piper_proc, voice):
-    sample_rate = get_voice_sample_rate(voice)
-    piper_proc.stdin.write(text.encode() + b'\n')
-    await piper_proc.stdin.drain()
-    raw_pcm = b""
-    
-    start_time = time.time()
-    while True:
+    def _task_active(self) -> bool:
+        return self.task is not None and not self.task.done()
+
+    async def _on_audio(self, data: bytes) -> None:
+        if not self.listening or self._task_active():
+            return
+        if len(self.audio) < self.max_audio_bytes:
+            remaining = self.max_audio_bytes - len(self.audio)
+            self.audio.extend(data[:remaining])
+            if len(data) > remaining:
+                self.too_long = True
+        else:
+            self.too_long = True
+
+    async def _on_text(self, raw: str) -> None:
         try:
-            chunk = await asyncio.wait_for(piper_proc.stdout.read(4096), timeout=0.5)
-            if chunk:
-                raw_pcm += chunk
-                start_time = time.time()  # Reset idle timer on new data
-        except asyncio.TimeoutError:
-            if time.time() - start_time > 1.0:  # Break if idle for >1 second
-                break
-    #print(f"\033[38;5;200m[Debug] Piper PCM output size for '{text}': {len(raw_pcm)} bytes\033[0m")
-    
-    # Normalize amplitude to prevent clipping
-    pcm_array = np.frombuffer(raw_pcm, dtype=np.int16)
-    if len(pcm_array) > 0:
-        max_amplitude = np.max(np.abs(pcm_array))
-        if max_amplitude > 0:
-            scale = 22937 / max_amplitude
-            pcm_array = (pcm_array * scale).astype(np.int16)
-            raw_pcm = pcm_array.tobytes()
-    #print(f"\033[38;5;200m[Debug] Normalized PCM size for '{text}': {len(raw_pcm)} bytes\033[0m")
-    
-    # Adaptive silence padding: 150ms for short utterances (<0.5s), 20ms otherwise
-    duration_secs = len(raw_pcm) / (sample_rate * 2)
-    silence_ms = 150 if duration_secs < 0.5 else 20
-    raw_pcm += b"\x00" * int(sample_rate * silence_ms / 1000 * 2)
+            message = json.loads(raw)
+        except (json.JSONDecodeError, TypeError):
+            return
+        if not isinstance(message, dict):
+            return
+        kind = message.get("type")
 
-    # Minimal SoX pipeline
-    sox_cmd = [
-        "sox",
-        "-t", "raw", "-r", str(sample_rate), "-c", "1", "-b", "16", "-e", "signed-integer", "-",
-        "-r", "48000", "-c", "2", "-t", "raw", "-",
-        "gain", "-3"
-    ]
-    sox_proc = await asyncio.create_subprocess_exec(
-        *sox_cmd,
-        stdin=asyncio.subprocess.PIPE,
-        stdout=asyncio.subprocess.PIPE,
-        stderr=asyncio.subprocess.PIPE
-    )
-    sox_stdout, sox_stderr = await sox_proc.communicate(input=raw_pcm)
-    if sox_stderr:
-        print(f"\033[38;5;196m[SoX STDERR] {sox_stderr.decode().strip()}\033[0m")
-    #print(f"\033[38;5;200m[Debug] SoX output size for '{text}': {len(sox_stdout)} bytes\033[0m")
-    
-    for i in range(0, len(sox_stdout), 2048):
-        yield sox_stdout[i:i+2048]
+        if kind == "ptt_start":
+            if self._task_active() or self.state in ("THINKING", "SPEAKING"):
+                await self.send_notice("Mohon tunggu, J.A.R.V.I.S. sedang menjawab.")
+                return
+            if self.listening:
+                return
+            self.audio.clear()
+            self.too_long = False
+            self.listening = True
+            await self.send_state("LISTENING")
 
-async def process_connection(websocket):
-    recognizer = KaldiRecognizer(vosk_model, RATE)
-    session_config = None
-    piper_proc = None
-    last_stt_end_time = None
-    first_tts_sent = False
-    chat_history = []
+        elif kind == "ptt_stop":
+            if not self.listening:
+                return
+            self.listening = False
+            pcm = bytes(self.audio)
+            self.audio.clear()
+            too_long = self.too_long
+            self.too_long = False
+            await self.send_state("THINKING")
+            self.task = asyncio.create_task(self._handle_turn(pcm, too_long))
 
-    async for message in websocket:
-        if isinstance(message, str):
-            if message.strip() == "__done__":
-                continue
+        elif kind == "ptt_cancel":
+            if self.listening and not self._task_active():
+                self.listening = False
+                self.audio.clear()
+                self.too_long = False
+                await self.send_state("IDLE")
+
+        elif kind == "playback_done":
+            self.playback_event.set()
+
+        elif kind == "ping":
+            await self.send_json({"type": "pong"})
+
+    # ---- turn handling ---------------------------------------------------
+    async def _handle_turn(self, pcm: bytes, too_long: bool) -> None:
+        t_start = time.perf_counter()
+        self.playback_event.clear()
+        self.turn_count += 1
+        try:
+            async with self.turn_lock:
+                await self._process_turn(pcm, too_long, t_start)
+        except asyncio.CancelledError:
+            raise
+        except Exception:
+            log.exception("Unhandled turn error")
+            with contextlib.suppress(Exception):
+                await self.send_json(
+                    {"type": "error", "message": "Terjadi kendala saat memproses. Silakan coba lagi."}
+                )
+            with contextlib.suppress(Exception):
+                await self.send_state("IDLE")
+
+    async def _process_turn(self, pcm: bytes, too_long: bool, t_start: float) -> None:
+        speaking_started = False
+        audio_format_sent = False
+        audio_rate = 22050
+        total_audio_bytes = 0
+        first_token_ms: int | None = None
+        first_audio_ms: int | None = None
+        stt_ms: int | None = None
+        user_text = ""
+        full_text = ""
+        emitted_display = False
+        source = "fallback"
+        llm_failed = False
+        llm_cacheable = False
+        cached_sentences: list[CachedSentence] = []
+
+        async def emit_sentence(sentence: str, display_text: str) -> None:
+            nonlocal speaking_started, audio_format_sent, audio_rate
+            nonlocal total_audio_bytes, first_audio_ms, llm_cacheable
+            speech = clean_for_speech(sentence)
+            pcm_out = b""
+            sample_rate = 22050
+            if speech and any(ch.isalnum() for ch in speech):
+                try:
+                    pcm_out, sample_rate = await self.engine.synthesize(speech)
+                except Exception as exc:
+                    log.warning("TTS failed for %r: %s", speech[:60], exc)
+                    pcm_out = b""
+            if not pcm_out:
+                if display_text:
+                    if llm_cacheable:
+                        llm_cacheable = False
+                    await self.send_json({"type": "assistant_delta", "text": display_text})
+                return
+            if not speaking_started:
+                speaking_started = True
+                first_audio_ms = int((time.perf_counter() - t_start) * 1000)
+                await self.send_state("SPEAKING")
+            if not audio_format_sent:
+                audio_format_sent = True
+                audio_rate = int(sample_rate) or 22050
+                await self.send_json(
+                    {
+                        "type": "audio_format",
+                        "sample_rate": audio_rate,
+                        "channels": 1,
+                        "encoding": "pcm_s16le",
+                    }
+                )
+            await self.send_json(
+                {"type": "assistant_delta", "text": display_text, "sync_audio": True}
+            )
+            for offset in range(0, len(pcm_out), AUDIO_CHUNK_BYTES):
+                await self.send_bytes(pcm_out[offset : offset + AUDIO_CHUNK_BYTES])
+            total_audio_bytes += len(pcm_out)
+            if display_text:
+                cached_sentences.append(
+                    CachedSentence(
+                        display=display_text,
+                        pcm=pcm_out,
+                        sample_rate=int(sample_rate) or 22050,
+                    )
+                )
+
+        async def emit_cached(response: CachedResponse) -> None:
+            nonlocal speaking_started, audio_format_sent, audio_rate
+            nonlocal total_audio_bytes, first_audio_ms, full_text
+            full_text = response.text
+            for item in response.sentences:
+                if not item.pcm:
+                    continue
+                if not speaking_started:
+                    speaking_started = True
+                    first_audio_ms = int((time.perf_counter() - t_start) * 1000)
+                    await self.send_state("SPEAKING")
+                if not audio_format_sent:
+                    audio_format_sent = True
+                    audio_rate = int(item.sample_rate) or 22050
+                    await self.send_json(
+                        {
+                            "type": "audio_format",
+                            "sample_rate": audio_rate,
+                            "channels": 1,
+                            "encoding": "pcm_s16le",
+                        }
+                    )
+                await self.send_json(
+                    {"type": "assistant_delta", "text": item.display, "sync_audio": True}
+                )
+                for offset in range(0, len(item.pcm), AUDIO_CHUNK_BYTES):
+                    await self.send_bytes(item.pcm[offset : offset + AUDIO_CHUNK_BYTES])
+                total_audio_bytes += len(item.pcm)
+
+        async def emit_fallback(text: str) -> None:
+            nonlocal full_text, source
+            source = "fallback"
+            display = clean_for_display(text)
+            full_text = display
+            await emit_sentence(display, display)
+
+        # 1. Speech-to-text -------------------------------------------------
+        duration_s = len(pcm) / (2.0 * 16000.0)
+        if duration_s < 0.25:
+            user_text = ""
+        else:
             try:
-                data = json.loads(message)
-                if data.get("type") == "config_sync":
-                    session_config = data.get("config", {})
-                    print("[Server] Config synced:", session_config.get("voice"))
-                    voice_model_path = f"voices/{session_config['voice']}"
-                    if not os.path.exists(voice_model_path):
-                        print(f"[ERROR] Voice model not found: {voice_model_path}")
-                        await websocket.send("__ERROR__: Voice model not found.")
-                        continue
+                stt_start = time.perf_counter()
+                user_text = await self.engine.transcribe(pcm)
+                stt_ms = int((time.perf_counter() - stt_start) * 1000)
+            except Exception as exc:
+                log.exception("STT failed: %s", exc)
+                user_text = ""
+        if too_long:
+            log.warning("Utterance reached max length; audio truncated to %d bytes", self.max_audio_bytes)
+
+        if not user_text.strip():
+            fallback = (
+                "Maaf, saya belum menangkap pertanyaan Anda dengan jelas. "
+                "Silakan tahan tombol Spasi dan ulangi pertanyaan Anda."
+            )
+            await emit_fallback(fallback)
+            await self.send_json({"type": "assistant_final", "text": full_text})
+        else:
+            log.info("[User] %s", user_text)
+            await self.send_json({"type": "transcript", "role": "user", "text": user_text})
+            speech_cache = getattr(self.app.state, "cache", None)
+            cached_response: CachedResponse | None = None
+            if speech_cache is not None:
+                cached_response = speech_cache.lookup_answer(user_text)
+                if cached_response is None and hasattr(speech_cache, "lookup_faq"):
+                    cached_response = await speech_cache.lookup_faq(user_text)
+            if cached_response is not None:
+                source = cached_response.source
+                await emit_cached(cached_response)
+                full_text = clean_for_display(full_text)
+                log.info("[AI] %s (cache %s)", full_text, source)
+                await self.send_json({"type": "assistant_final", "text": full_text})
+                self._remember(user_text, full_text)
+            else:
+                source = "llm"
+                knowledge = getattr(self.app.state, "knowledge", self.knowledge)
+                global_knowledge = getattr(
+                    self.app.state, "global_knowledge", self.global_knowledge
+                )
+                messages = build_messages(
+                    self.config,
+                    knowledge,
+                    user_text,
+                    self.history,
+                    global_knowledge,
+                )
+                sentence_queue: asyncio.Queue[str | None] = asyncio.Queue()
+
+                async def tts_worker() -> None:
+                    nonlocal emitted_display
+                    while True:
+                        sentence = await sentence_queue.get()
+                        if sentence is None:
+                            return
+                        display_text = f" {sentence}" if emitted_display else sentence
+                        emitted_display = True
+                        await emit_sentence(sentence, display_text)
+
+                buffer = ""
+                display_parts: list[str] = []
+                llm_start = time.perf_counter()
+                llm_cacheable = True
+                worker_task = asyncio.create_task(tts_worker())
+                try:
                     try:
-                        piper_proc = await asyncio.create_subprocess_exec(
-                            PIPER_PATH, '--model', voice_model_path, '--output_raw',
-                            stdin=asyncio.subprocess.PIPE,
-                            stdout=asyncio.subprocess.PIPE,
-                            stderr=asyncio.subprocess.PIPE
-                        )
-                        asyncio.create_task(monitor_piper_stderr(piper_proc.stderr))
-                    except Exception as e:
-                        print(f"[ERROR] Failed to start Piper: {e}")
-                        await websocket.send("__ERROR__: Piper failed to start.")
-                        continue
-            except json.JSONDecodeError:
-                continue
-            except Exception as e:
-                print("[Server] Unexpected error:", e)
-                continue
-            continue
+                        async for raw_token in self.engine.astream(messages):
+                            token = sanitize_stream_token(raw_token)
+                            if not token:
+                                continue
+                            if first_token_ms is None:
+                                first_token_ms = int((time.perf_counter() - t_start) * 1000)
+                            display_parts.append(token)
+                            buffer += token
+                            while True:
+                                sentence, buffer = extract_sentence(buffer)
+                                if not sentence:
+                                    break
+                                await sentence_queue.put(sentence)
+                        # Flush the final sentence fragment.
+                        while True:
+                            sentence, buffer = extract_sentence(buffer, force=True)
+                            if not sentence:
+                                break
+                            await sentence_queue.put(sentence)
+                        full_text = "".join(display_parts).strip()
+                    except Exception as exc:
+                        llm_failed = True
+                        log.exception("LLM stream failed: %s", exc)
+                        if buffer.strip():
+                            await sentence_queue.put(buffer.strip())
+                        full_text = "".join(display_parts).strip()
+                    await sentence_queue.put(None)
+                    await worker_task
+                except asyncio.CancelledError:
+                    worker_task.cancel()
+                    with contextlib.suppress(asyncio.CancelledError):
+                        await worker_task
+                    raise
+                if not full_text:
+                    fallback = (
+                        "Maaf, sistem kognitif saya sedang tidak dapat dihubungi. "
+                        "Silakan coba lagi beberapa saat lagi."
+                    )
+                    await emit_fallback(fallback)
+                full_text = clean_for_display(full_text)
+                if (
+                    source == "llm"
+                    and not llm_failed
+                    and llm_cacheable
+                    and cached_sentences
+                    and speech_cache is not None
+                ):
+                    speech_cache.store_answer(user_text, full_text, cached_sentences)
+                log.info("[AI] %s (%.2fs stream)", full_text, time.perf_counter() - llm_start)
+                await self.send_json({"type": "assistant_final", "text": full_text})
+                self._remember(user_text, full_text)
 
-        if not isinstance(message, bytes):
-            continue
-
-        if session_config is None:
-            continue
-
-        if recognizer.AcceptWaveform(message):
+        # 2. Finish turn: wait for browser playback then return to IDLE ----
+        await self.send_json({"type": "speaking_end"})
+        if total_audio_bytes > 0:
+            playback_s = total_audio_bytes / (2.0 * max(1, audio_rate))
             try:
-                result = json.loads(recognizer.Result())
-            except (json.JSONDecodeError, ValueError) as e:
-                print(f"\033[38;5;196m[Vosk Error] Failed to parse recognizer result: {e}\033[0m")
+                await asyncio.wait_for(
+                    self.playback_event.wait(), timeout=min(playback_s + 3.0, 90.0)
+                )
+            except asyncio.TimeoutError:
+                log.warning("playback_done timeout after %.1fs", playback_s + 3.0)
+        await self.send_state("IDLE")
+
+        total_ms = int((time.perf_counter() - t_start) * 1000)
+        log.info(
+            "[Perf] STT=%sms LLM_first=%sms first_audio=%sms total=%sms audio=%.2fs source=%s",
+            stt_ms if stt_ms is not None else "-",
+            first_token_ms if first_token_ms is not None else "-",
+            first_audio_ms if first_audio_ms is not None else "-",
+            total_ms,
+            total_audio_bytes / (2.0 * max(1, audio_rate)),
+            source,
+        )
+
+    def _remember(self, user_text: str, assistant_text: str) -> None:
+        max_turns = max(0, int(self.config.get("history_length", 0) or 0))
+        if max_turns <= 0:
+            self.history.clear()
+            return
+        self.history.append({"role": "user", "content": user_text[:400]})
+        self.history.append({"role": "assistant", "content": assistant_text[:500]})
+        self.history = self.history[-max_turns * 2 :]
+
+
+def _knowledge_paths(cfg: dict[str, Any]) -> list[str]:
+    paths = [
+        resolve_path(cfg.get("knowledge_file", "knowledge.json")),
+        resolve_path(cfg.get("local_online_knowledge_file", "local_knowledge_online.json")),
+    ]
+    if cfg.get("global_knowledge_enabled", True):
+        paths.append(
+            resolve_path(cfg.get("global_knowledge_file", "global_knowledge/global_knowledge.json"))
+        )
+    return paths
+
+
+def _knowledge_mtimes(cfg: dict[str, Any]) -> dict[str, int]:
+    mtimes: dict[str, int] = {}
+    for path in _knowledge_paths(cfg):
+        try:
+            mtimes[path] = os.stat(path).st_mtime_ns
+        except OSError:
+            mtimes[path] = 0
+    return mtimes
+
+
+def _apply_knowledge(
+    app: FastAPI, knowledge: dict[str, Any], global_knowledge: dict[str, Any]
+) -> None:
+    app.state.knowledge = knowledge
+    app.state.global_knowledge = global_knowledge
+    eng = getattr(app.state, "engine", None)
+    if eng is not None:
+        if hasattr(eng, "knowledge"):
+            eng.knowledge = knowledge
+        if hasattr(eng, "global_knowledge"):
+            eng.global_knowledge = global_knowledge
+        stt = getattr(eng, "stt", None)
+        if stt is not None and hasattr(stt, "initial_prompt"):
+            with contextlib.suppress(Exception):
+                stt.initial_prompt = initial_prompt_for_stt(knowledge, global_knowledge)
+    cache = getattr(app.state, "cache", None)
+    if cache is not None and hasattr(cache, "refresh"):
+        cache.refresh(knowledge)
+    if eng is not None and hasattr(eng, "cache") and eng.cache is not cache:
+        with contextlib.suppress(Exception):
+            eng.cache.refresh(knowledge)
+    if eng is not None and hasattr(eng, "prepare_faqs"):
+        old_task = getattr(app.state, "faq_task", None)
+        if old_task is not None and not old_task.done():
+            old_task.cancel()
+        with contextlib.suppress(RuntimeError):
+            app.state.faq_task = asyncio.create_task(eng.prepare_faqs())
+    app.state.knowledge_updated_at = time.time()
+
+
+async def _knowledge_reload_loop(app: FastAPI) -> None:
+    """Hot-reload knowledge files updated by scripts/continuous_learn.py."""
+    cfg = app.state.config
+    interval = float(cfg.get("knowledge_reload_seconds", 15) or 0)
+    if interval <= 0:
+        return
+    while True:
+        await asyncio.sleep(interval)
+        try:
+            current = _knowledge_mtimes(cfg)
+            if current == app.state.knowledge_mtimes:
                 continue
+            knowledge, global_knowledge = load_all_knowledge(cfg)
+            _apply_knowledge(app, knowledge, global_knowledge)
+            app.state.knowledge_mtimes = current
+            log.info(
+                "Knowledge reloaded — local_online=%d global_entries=%d",
+                len(knowledge.get("online_entries") or []),
+                len(global_knowledge.get("entries") or []),
+            )
+        except Exception as exc:
+            log.warning("Knowledge reload failed: %s", exc)
 
-            last_stt_end_time = time.time()
-            first_tts_sent = False
-            user_text = result.get("text", "").strip()
-            if not user_text:
-                continue
 
-            cleaned = user_text.lower().strip(".,!? ")
-            if cleaned in LOW_EFFORT_UTTERANCES:
-                recognizer = KaldiRecognizer(vosk_model, RATE)
-                continue
+def create_app(config: dict[str, Any] | None = None, engine: Any | None = None) -> FastAPI:
+    """Create the FastAPI application. Tests may inject a fake engine."""
+    cfg = config or load_config()
 
-            print(f"\033[38;5;35m[User]: {user_text}\033[0m")
-            chat_history.append({"role": "user", "content": user_text})
-            context = [{"role": "system", "content": session_config.get("system_prompt", "You are a helpful voice assistant. Provide concise, meaningful responses.")}] + chat_history[-session_config.get("history_length", 0):]
-            
-            response_text = ""
-            full_response = ""
-            last_flush_time = time.time()
-            batch_sentences = []
+    @asynccontextmanager
+    async def lifespan(app: FastAPI):
+        app.state.config = cfg
+        app.state.started_at = time.time()
+        app.state.turn_lock = asyncio.Lock()
+        knowledge, global_knowledge = load_all_knowledge(cfg)
+        if engine is None:
+            eng = JarvisEngine(cfg, knowledge, global_knowledge)
+        else:
+            eng = engine
+            if hasattr(eng, "knowledge"):
+                eng.knowledge = knowledge
+            if hasattr(eng, "global_knowledge"):
+                eng.global_knowledge = global_knowledge
+        app.state.engine = eng
+        app.state.knowledge = knowledge
+        app.state.global_knowledge = global_knowledge
+        cache = getattr(eng, "cache", None)
+        if cache is None and hasattr(eng, "synthesize"):
+            cache = ResponseCache(cfg, knowledge, eng.synthesize)
+        app.state.cache = cache
+        app.state.knowledge_mtimes = _knowledge_mtimes(cfg)
+        app.state.knowledge_updated_at = time.time()
+        await eng.load()
+        warmup_task = asyncio.create_task(eng.warm_up()) if hasattr(eng, "warm_up") else None
+        app.state.warmup_task = warmup_task
+        faq_task = (
+            asyncio.create_task(eng.prepare_faqs())
+            if hasattr(eng, "prepare_faqs")
+            else None
+        )
+        app.state.faq_task = faq_task
+        reload_task = asyncio.create_task(_knowledge_reload_loop(app))
+        app.state.reload_task = reload_task
+        log.info(
+            "J.A.R.V.I.S. ready — model=%s knowledge=%s local_online=%d global_entries=%d",
+            cfg.get("model_name"),
+            knowledge.get("name"),
+            len(knowledge.get("online_entries") or []),
+            len(global_knowledge.get("entries") or []),
+        )
+        try:
+            yield
+        finally:
+            for task in (warmup_task, faq_task, reload_task):
+                if task is not None and not task.done():
+                    task.cancel()
+                    with contextlib.suppress(BaseException):
+                        await task
+            with contextlib.suppress(Exception):
+                await eng.aclose()
 
-            async for token in stream_ollama_response(session_config["model_name"], context):
-                response_text += token
-                
-                current_time = time.time()
-                if current_time - last_flush_time >= FLUSH_INTERVAL or len(response_text) > MAX_RESPONSE_LENGTH:
-                    response_text = clean_response(response_text)
-                    sentences = split_sentences(response_text)
-                    if sentences:
-                        *complete_sentences, response_text = sentences
-                        batch_sentences.extend(complete_sentences)
-                        # Process batched sentences if enough accumulated or time threshold reached
-                        if len(batch_sentences) >= MIN_BATCH_SENTENCES or current_time - last_flush_time >= BATCH_FLUSH_INTERVAL:
-                            # Combine sentences with a space, preserving punctuation
-                            combined_segment = " ".join(clean_response(sentence).strip() for sentence in batch_sentences if sentence.strip() and not re.fullmatch(r"[.?!\-–—…]+", sentence))
-                            if combined_segment:
-                                if not first_tts_sent and last_stt_end_time:
-                                    tts_latency = int((current_time - last_stt_end_time) * 1000)
-                                    print(f"\033[38;5;220m[Perf] STT → TTS latency: {tts_latency} ms\033[0m")
-                                    first_tts_sent = True
-                                print(f"\033[38;5;75m[AI]: {combined_segment}\033[0m")
-                                full_response += combined_segment + " "
-                                async for chunk in stream_tts(combined_segment, piper_proc, session_config["voice"]):
-                                    await websocket.send(chunk)
-                            batch_sentences = []
-                            last_flush_time = current_time
-                    #print(f"\033[38;5;200m[Debug] response_text after flush: '{response_text}'\033[0m")
+    app = FastAPI(title="J.A.R.V.I.S. — SMK Nurul Jadid Booth Assistant", lifespan=lifespan)
 
-            response_text = clean_response(response_text)
-            sentences = split_sentences(response_text)
-            if response_text and not sentences:
-                sentences = [response_text]
-            batch_sentences.extend(sentences)
+    @app.get("/api/health")
+    async def health() -> dict[str, Any]:
+        eng = app.state.engine
+        try:
+            engine_health = await eng.health()
+        except Exception as exc:
+            engine_health = {"error": str(exc)}
+        knowledge = app.state.knowledge
+        cache = getattr(app.state, "cache", None)
+        return {
+            "status": "ok",
+            "uptime_s": round(time.time() - app.state.started_at, 1),
+            "rss_mb": _rss_mb(),
+            "system_used_mb": _system_used_mb(),
+            "knowledge": knowledge.get("name"),
+            "local_online_entries": len(knowledge.get("online_entries") or []),
+            "knowledge_updated_at": app.state.knowledge_updated_at,
+            "booth_name": cfg.get("booth_name"),
+            "global_knowledge_entries": len(app.state.global_knowledge.get("entries") or []),
+            **engine_health,
+            "cache": cache.stats() if cache is not None else {},
+        }
 
-            # Process remaining batched sentences
-            combined_segment = " ".join(clean_response(sentence).strip() for sentence in batch_sentences if sentence.strip() and not re.fullmatch(r"[.?!\-–—…]+", sentence))
-            if combined_segment:
-                if not first_tts_sent and last_stt_end_time:
-                    tts_latency = int((time.time() - last_stt_end_time) * 1000)
-                    print(f"\033[38;5;220m[Perf] STT → TTS latency: {tts_latency} ms\033[0m")
-                    first_tts_sent = True
-                print(f"\033[38;5;75m[AI]: {combined_segment}\033[0m")
-                full_response += combined_segment + " "
-                async for chunk in stream_tts(combined_segment, piper_proc, session_config["voice"]):
-                    await websocket.send(chunk)
-            #print(f"\033[38;5;200m[Debug] Final response_text: '{response_text}'\033[0m")
+    @app.get("/")
+    async def index() -> FileResponse:
+        return FileResponse(
+            os.path.join(STATIC_DIR, "index.html"),
+            headers={"Cache-Control": "no-store"},
+        )
 
-            # Fallback for empty or invalid responses
-            if not full_response.strip() or re.fullmatch(r'[^\w\s]+', full_response.strip()):
-                fallback_response = "Sorry, I didn't catch that. Could you repeat?"
-                print(f"\033[38;5;75m[AI]: {fallback_response}\033[0m")
-                async for chunk in stream_tts(fallback_response, piper_proc, session_config["voice"]):
-                    await websocket.send(chunk)
-                full_response = fallback_response
+    @app.websocket("/ws")
+    async def websocket_endpoint(websocket: WebSocket) -> None:
+        await websocket.accept()
+        session = JarvisSession(app, websocket)
+        await session.run()
 
-            # After full_response is complete
-            truncated_response = full_response.strip()[:200] + " [truncated]" if len(full_response) > 200 else full_response.strip()
-            chat_history.append({"role": "assistant", "content": truncated_response})
-            await websocket.send("__END__")
+    app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
+    return app
 
-    try:
-        if piper_proc and piper_proc.stdin:
-            piper_proc.stdin.close()
-            await piper_proc.wait()
-    except Exception as e:
-        print(f"[Piper] Shutdown error: {e}")
 
-async def warm_up_ollama(model_name, system_prompt):
-    print(f"[Server] Warming up Ollama model: {model_name}")
-    try:
-        response = await query_ollama(model_name, [{"role": "system", "content": system_prompt}, {"role": "user", "content": "Hello"}])
-        print("[Server] Ollama model is warm.")
-    except Exception as e:
-        print(f"[Server] Ollama warm-up failed: {e}")
+def main() -> None:
+    parser = argparse.ArgumentParser(
+        description="J.A.R.V.I.S. SMK Nurul Jadid expo booth voice assistant server"
+    )
+    parser.add_argument("--host", default=None)
+    parser.add_argument("--port", type=int, default=None)
+    args = parser.parse_args()
 
-async def main():
-    config = load_config()
-    await warm_up_ollama(config["model_name"], config.get("system_prompt", "You are a helpful voice assistant. Provide concise, meaningful responses."))
-    print("[Server] Listening on ws://0.0.0.0:8765 ...")
-    async with websockets.serve(process_connection, "0.0.0.0", 8765, ping_timeout=None, ping_interval=None):
-        await asyncio.Future()
+    logging.basicConfig(
+        level=logging.INFO,
+        format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
+    )
+    cfg = load_config()
+    host = args.host or cfg.get("host", "0.0.0.0")
+    port = args.port or int(cfg.get("port", 8000))
+    app = create_app(cfg)
+    import uvicorn
+
+    uvicorn.run(app, host=host, port=port, log_level="warning", access_log=False)
+
 
 if __name__ == "__main__":
-    asyncio.run(main())
+    main()

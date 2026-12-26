@@ -1,0 +1,117 @@
+{
+  "settings": {
+    "interval_seconds": 900,
+    "request_delay_seconds": 1.0,
+    "timeout_seconds": 20.0,
+    "user_agent": "JarvisKnowledgeBot/1.0 (asisten booth SMK Nurul Jadid; crawler sopan)",
+    "respect_robots": true,
+    "max_pages_per_source": 8,
+    "max_items_per_feed": 8,
+    "max_chunks_per_page": 12,
+    "chunk_chars": 600,
+    "max_local_entries": 400,
+    "max_global_entries": 1500,
+    "page_refresh_hours": 12,
+    "seen_retention_days": 45,
+    "max_seen_keys": 20000,
+    "min_text_chars": 80
+  },
+  "local": [
+    {
+      "name": "SMK Nurul Jadid - Situs Resmi",
+      "type": "crawl",
+      "url": "https://www.smknj.sch.id/",
+      "max_pages": 16,
+      "include": [
+        "/berita/",
+        "/profil-sekolah",
+        "/program-studi",
+        "/fasilitas",
+        "/ektrakurikuler",
+        "/kontak",
+        "/pengumuman",
+        "/struktur-sekolah"
+      ],
+      "exclude": ["/jadwal-kelas", "/static/"],
+      "keywords": ["smk nurul jadid", "smknj", "sekolah"]
+    },
+    {
+      "name": "Pondok Pesantren Nurul Jadid - Berita",
+      "type": "rss",
+      "url": "https://www.nuruljadid.net/feed",
+      "max_items": 10,
+      "keywords": ["nurul jadid", "pondok pesantren", "berita"]
+    },
+    {
+      "name": "Pondok Pesantren Nurul Jadid - Profil & Informasi",
+      "type": "crawl",
+      "url": "https://www.nuruljadid.net/",
+      "max_pages": 18,
+      "include": [
+        "/biografi",
+        "/sejarah-pesantren",
+        "/struktur-pesantren",
+        "/tentang-kami",
+        "/profil",
+        "/satuan-pendidikan",
+        "/unit-usaha",
+        "/unit-keterampilan",
+        "/lembaga-sosial",
+        "/organisasi",
+        "/kerjasama",
+        "/kontak",
+        "/jadwal-harian-santri",
+        "/penerimaan-santri-baru",
+        "/informasi"
+      ],
+      "exclude": ["/wp-json", "/xmlrpc", "/download", "?s=", "/events/", "/feed"],
+      "keywords": ["nurul jadid", "pondok pesantren", "paiton"]
+    }
+  ],
+  "global": [
+    {
+      "name": "Antara Terkini",
+      "type": "rss",
+      "url": "https://www.antaranews.com/rss/terkini.xml",
+      "max_items": 8
+    },
+    {
+      "name": "Tempo",
+      "type": "rss",
+      "url": "https://rss.tempo.co/",
+      "max_items": 8
+    },
+    {
+      "name": "CNN Indonesia",
+      "type": "rss",
+      "url": "https://www.cnnindonesia.com/rss/",
+      "max_items": 8
+    },
+    {
+      "name": "BBC Indonesia",
+      "type": "rss",
+      "url": "https://feeds.bbci.co.uk/indonesia/rss.xml",
+      "max_items": 8
+    },
+    {
+      "name": "Republika",
+      "type": "rss",
+      "url": "https://www.republika.co.id/rss/",
+      "max_items": 6
+    },
+    {
+      "name": "Detik News",
+      "type": "rss",
+      "url": "https://news.detik.com/rss",
+      "max_items": 6
+    },
+    {
+      "name": "Wikipedia Peristiwa Terkini",
+      "type": "page",
+      "url": "https://id.wikipedia.org/wiki/Wikipedia:Peristiwa_terkini",
+      "refresh_hours": 0,
+      "max_chunks_per_page": 8,
+      "keywords": ["peristiwa terkini", "dunia", "berita"]
+    }
+  ]
+}

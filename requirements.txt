@@ -1,5 +1,7 @@
+fastapi==0.168.5
+uvicorn[standard]==0.58.0
+faster-whisper==1.2.1
+piper-tts==1.9.2
+httpx==0.29.0
 numpy==1.26.4
-websockets==12.0
-vosk==0.3.45
-jack-client==0.5.4
-soxr==0.3.7
+huggingface-hub==2.8.0

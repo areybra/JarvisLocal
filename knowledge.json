@@ -1,0 +1,906 @@
+{
+  "name": "SMK Nurul Jadid",
+  "short_name": "SMKNJ",
+  "tagline": "SMK Bisa & SMK Hebat",
+  "description": "SMK Nurul Jadid adalah sekolah menengah kejuruan swasta di lingkungan Pondok Pesantren Nurul Jadid, Paiton, Probolinggo, Jawa Timur, yang menyelenggarakan pendidikan vokasi berbasis pesantren dengan enam program keahlian dan pembelajaran Teaching Factory.",
+  "booth": {
+    "name": "Booth SMK Nurul Jadid",
+    "event": "Expo Pendidikan dan Bazar UMKM 2027",
+    "occasion": "Haul Masyayikh dan Harlah ke-78 Pondok Pesantren Nurul Jadid",
+    "theme": "Meneguhkan Tradisi, Melanjutkan Kebermanfaatan",
+    "dates": "1 sampai 4 Januari 2027",
+    "peak": "Ahad, 3 Januari 2027; Haul Masyayikh pukul 08.00 WIB dan Harlah ke-78 pukul 20.00 WIB",
+    "venue": "Pondok Pesantren Nurul Jadid, Desa Karanganyar, Kecamatan Paiton, Kabupaten Probolinggo, Jawa Timur",
+    "description": "Booth SMK Nurul Jadid hadir di Expo Pendidikan dan Bazar UMKM 2027 untuk memperkenalkan enam program keahlian, fasilitas, prestasi, dan peluang karier siswa."
+  },
+  "identity": {
+    "npsn": "20553240",
+    "nsm": "322052022001",
+    "npwp": "01.915.650.4-625.005",
+    "accreditation": "B (90)",
+    "founded": "2005",
+    "operated": "2008",
+    "foundation": "Yayasan Nurul Jadid",
+    "address": "Jalan KH. Zaini Mun'im, Dusun Tanjung Lor, Desa Karanganyar, Kecamatan Paiton, Kabupaten Probolinggo, Jawa Timur 67291",
+    "phone": "+62-822-6468-2385",
+    "whatsapp": "0812-5907-5405",
+    "email": "smknurja.paiton@gmail.com",
+    "website": "https://www.smknj.sch.id",
+    "instagram": "@smknuruljadid",
+    "youtube": "@smknuruljadid",
+    "psb_website": "https://psb.nuruljadid.net/",
+    "maps": "https://www.google.com/maps/search/?api=1&query=SMK+Nurul+Jadid+Paiton"
+  },
+  "vision": "Menjadi SMK Pusat Keunggulan yang mencetak tenaga kerja profesional yang agamis, berkarakter, berwawasan lingkungan, berprestasi, dan berjiwa wirausaha, serta mampu bersaing di pasar kerja global.",
+  "missions": [
+    "Menyelenggarakan pendidikan kejuruan yang berbasis kompetensi dan selaras dengan kebutuhan dunia kerja.",
+    "Membentuk lulusan yang agamis dan berakhlakul karimah melalui integrasi pendidikan karakter.",
+    "Mengembangkan pembelajaran berbasis Teaching Factory untuk keterampilan kerja riil dan budaya kerja.",
+    "Mendorong prestasi peserta didik di bidang akademik, vokasional, keagamaan, dan kepemimpinan.",
+    "Menguatkan kemitraan dengan dunia usaha dan dunia industri melalui PKL dan program kolaboratif.",
+    "Menumbuhkan budaya sekolah religius, disiplin, peduli lingkungan, dan adaptif dengan nilai kepesantrenan.",
+    "Mengembangkan jejaring kerja sama berkelanjutan untuk penyerapan lulusan dan peningkatan mutu."
+  ],
+  "work_culture": "Budaya kerja 5R: Ringkas, Rapi, Resik, Rawat, dan Rajin.",
+  "school_stats": {
+    "students": 244,
+    "student_growth": "+17%",
+    "teachers_staff": 42,
+    "publications": 43,
+    "partners": 26,
+    "programs": 6
+  },
+  "programs": [
+    {
+      "code": "RPL",
+      "name": "Rekayasa Perangkat Lunak",
+      "category": "Teknologi",
+      "duration": "3 Tahun",
+      "quota": 40,
+      "students": 60,
+      "work_absorption": "95%",
+      "description": "Mempelajari perancangan, pengembangan, pengujian, dan pemeliharaan perangkat lunak berbasis web, desktop, dan mobile melalui pembelajaran berbasis proyek nyata dan Teaching Factory.",
+      "competencies": [
+        {
+          "name": "Web Application Development",
+          "detail": "HTML5, CSS3, JavaScript modern, PHP, Framework Laravel, Tailwind CSS, & RESTful API"
+        },
+        {
+          "name": "Mobile App Development",
+          "detail": "Pemrograman aplikasi Android dan iOS menggunakan Flutter, Dart, dan arsitektur State Management"
+        },
+        {
+          "name": "Database Administration & Cloud",
+          "detail": "Perancangan relational database MySQL, SQL queries optimization, dan cloud deployment"
+        },
+        {
+          "name": "Software Quality Assurance & Git",
+          "detail": "Version control Git/GitHub, Clean Code principles, Unit Testing, dan Agile Scrum workflow"
+        }
+      ],
+      "careers": [
+        {
+          "role": "Fullstack Web Developer",
+          "detail": "Merancang dan membangun aplikasi web komersial dari sisi front-end hingga back-end."
+        },
+        {
+          "role": "Mobile Application Developer",
+          "detail": "Mengembangkan aplikasi mobile Android & iOS yang responsif dan interaktif."
+        },
+        {
+          "role": "Database Administrator",
+          "detail": "Mengelola arsitektur, keamanan, dan keandalan data transaksi perusahaan."
+        },
+        {
+          "role": "Software QA & Tester",
+          "detail": "Menguji fungsionalitas dan keamanan perangkat lunak sebelum dirilis ke publik."
+        },
+        {
+          "role": "IT Technical Support & DevOps",
+          "detail": "Memastikan infrastruktur dan kelancaran sistem aplikasi berjalan lancar."
+        },
+        {
+          "role": "Tech Preneur / Software House",
+          "detail": "Mendirikan unit usaha mandiri jasa pembuatan website dan aplikasi digital."
+        },
+        {
+          "role": "Lanjut Studi ke Perguruan Tinggi",
+          "detail": "Melanjutkan pendidikan S1 Teknik Informatika, Sistem Informasi, atau Ilmu Komputer."
+        }
+      ],
+      "partners": [
+        "UBIG",
+        "Hummatech",
+        "PT Mascitra Teknologi Informasi",
+        "Astro Digital Solution",
+        "PT Arkatama Multi Solusindo",
+        "CV Lima Kode",
+        "BBPPMPV BOE Malang"
+      ]
+    },
+    {
+      "code": "TKJ",
+      "name": "Teknik Komputer Jaringan",
+      "category": "Teknologi",
+      "duration": "3 Tahun",
+      "quota": 40,
+      "students": 95,
+      "work_absorption": "95%",
+      "description": "Membekali siswa dengan keahlian infrastruktur jaringan komputer, instalasi fiber optik, administrasi server Linux dan Windows, keamanan siber, serta persiapan sertifikasi MTCNA dan CCNA.",
+      "competencies": [
+        {
+          "name": "Network Engineering & Routing",
+          "detail": "Konfigurasi router MikroTik, Cisco, VLAN, OSPF, BGP, bandwidth management, & firewall"
+        },
+        {
+          "name": "Server Administration",
+          "detail": "Pengelolaan Linux Ubuntu/Debian Server, Web Server (Nginx/Apache), DNS, DHCP, & Mail Server"
+        },
+        {
+          "name": "Fiber Optic & Wireless Network",
+          "detail": "Splicing kabel optik, OTDR measurement, instalasi Wireless Point-to-Point, & FTTH"
+        },
+        {
+          "name": "Cyber Security & Cloud",
+          "detail": "Dasar keamanan perimeter jaringan, VPN tunneling, containerization Docker, & monitoring sistem (Zabbix)"
+        }
+      ],
+      "careers": [
+        {
+          "role": "Network Engineer / Network Administrator",
+          "detail": "Mengelola dan mengkonfigurasi infrastruktur jaringan perusahaan dan ISP."
+        },
+        {
+          "role": "System Administrator",
+          "detail": "Memelihara dan memastikan keandalan performa server dan sistem operasi perusahaan."
+        },
+        {
+          "role": "Fiber Optic Technician",
+          "detail": "Melakukan instalasi kabel jaringan optik untuk proyek telekomunikasi dan internet provider."
+        },
+        {
+          "role": "Cloud & Infrastructure Support",
+          "detail": "Mengoperasikan layanan infrastruktur komputasi awan dan virtualisasi data."
+        },
+        {
+          "role": "Cyber Security Technician",
+          "detail": "Memantau dan melindungi keamanan lalu lintas jaringan dari potensi ancaman digital."
+        },
+        {
+          "role": "Network Contractor / ISP Partner",
+          "detail": "Membuka jasa instalasi RT/RW Net, instalasi CCTV, dan konsultasi jaringan IT."
+        },
+        {
+          "role": "Lanjut Studi ke Perguruan Tinggi",
+          "detail": "Melanjutkan pendidikan S1 Teknik Komputer, Teknik Telekomunikasi, atau Cyber Security."
+        }
+      ],
+      "partners": [
+        "MikroTik",
+        "BBPPMPV BOE Malang",
+        "PT Baraka Daya Unggul",
+        "UBIG",
+        "PT Mega Artha Lintas Data",
+        "CV Manan"
+      ]
+    },
+    {
+      "code": "DKV",
+      "name": "Desain Komunikasi Visual",
+      "category": "Teknologi",
+      "duration": "3 Tahun",
+      "quota": 40,
+      "students": 41,
+      "work_absorption": "95%",
+      "description": "Memadukan estetika, teknologi multimedia, dan komunikasi bisnis untuk menghasilkan karya visual melalui desain grafis, fotografi, videografi, dan animasi digital.",
+      "competencies": [
+        {
+          "name": "Graphic Design & Branding",
+          "detail": "Logo design, visual identity, corporate packaging, editorial design, & advertising visual"
+        },
+        {
+          "name": "Commercial Photography",
+          "detail": "Pengoperasian kamera DSLR/Mirrorless, tata cahaya studio lighting, komposisi produk & fashion photography"
+        },
+        {
+          "name": "Cinematography & Video Editing",
+          "detail": "Storyboard planning, shooting film/video promosi, post-production audio-video editing"
+        },
+        {
+          "name": "Digital Animation & UI/UX",
+          "detail": "2D Motion graphics, character illustration digital, desain prototipe antarmuka aplikasi (Figma)"
+        }
+      ],
+      "careers": [
+        {
+          "role": "Graphic Designer",
+          "detail": "Menciptakan desain visual untuk materi pemasaran, periklanan, dan publikasi perusahaan."
+        },
+        {
+          "role": "Content Creator & Social Media Specialist",
+          "detail": "Memproduksi konten kreatif visual dan video viral untuk brand identity."
+        },
+        {
+          "role": "Video Editor & Motion Designer",
+          "detail": "Mengedit video komersial, film pendek, dan efek gerak animasi promosi."
+        },
+        {
+          "role": "Commercial Photographer & Videographer",
+          "detail": "Menjalankan sesi foto produk, wedding, event, dan dokumentasi korporasi."
+        },
+        {
+          "role": "UI/UX Designer",
+          "detail": "Merancang antarmuka aplikasi web dan mobile yang ramah pengguna dan bernilai estetika tinggi."
+        },
+        {
+          "role": "Creative Agency Entrepreneur",
+          "detail": "Membuka studio fotografi, percetakan digital, studio desain grafis, atau production house."
+        },
+        {
+          "role": "Lanjut Studi ke Perguruan Tinggi",
+          "detail": "Melanjutkan ke jenjang S1 Desain Komunikasi Visual, Animasi, atau Perfilman."
+        }
+      ],
+      "partners": [
+        "Creative Media",
+        "KEK Singhasari",
+        "IMPro Digital",
+        "Gamelab.ID",
+        "Grabag TV"
+      ]
+    },
+    {
+      "code": "TPTL",
+      "name": "Teknik Pembangkit Tenaga Listrik",
+      "category": "Teknologi",
+      "duration": "3 Tahun",
+      "quota": 40,
+      "students": 38,
+      "work_absorption": "95%",
+      "description": "Berfokus pada teknologi pembangkitan, konversi energi, transmisi daya, otomasi SCADA/PLC, proteksi, K3 kelistrikan, dan pemeliharaan mesin pembangkit listrik.",
+      "competencies": [
+        {
+          "name": "Operasi Sistem Pembangkit",
+          "detail": "Pemahaman turbin uap/gas/air, generator sinkron, eksitasi, dan sinkronisasi pembangkit ke grid"
+        },
+        {
+          "name": "Distribusi & Transmisi Listrik",
+          "detail": "Pengawatan panel kontrol daya, gardu trafo, pemutus tenaga (CB), dan pengujian isolasi tegangan tinggi"
+        },
+        {
+          "name": "Otomasi Industri & PLC/SCADA",
+          "detail": "Pemrograman Programmable Logic Controller (PLC) dan monitoring sistem SCADA kelistrikan"
+        },
+        {
+          "name": "Proteksi & K3 Kelistrikan",
+          "detail": "Pengoperasian relay proteksi, grounding system, SOP evakuasi darurat, dan implementasi ISO K3 industri"
+        }
+      ],
+      "careers": [
+        {
+          "role": "Operator Pembangkit Tenaga Listrik",
+          "detail": "Mengoperasikan unit control room pembangkit listrik (PLTU/PLTA/PLTD/PLTS)."
+        },
+        {
+          "role": "Teknisi Pemeliharaan Pembangkit",
+          "detail": "Melakukan perawatan rutin pada generator, turbin, motor listrik, dan peralatan mekanik kelistrikan."
+        },
+        {
+          "role": "Teknisi Gardu Induk & Distribusi",
+          "detail": "Memelihara keandalan trafo daya dan jaringan transmisi energi listrik."
+        },
+        {
+          "role": "Teknisi Elektrikal Pabrik & Industri",
+          "detail": "Mengelola kelancaran suplai energi listrik dan panel daya pada sektor manufaktur."
+        },
+        {
+          "role": "Supervisor K3 Kelistrikan",
+          "detail": "Memastikan seluruh prosedur pekerjaan instalasi daya mematuhi standar keselamatan resmi."
+        },
+        {
+          "role": "Wirausaha Jasa Kelistrikan",
+          "detail": "Kontraktor instalasi listrik bangunan gedung, pabrik, dan instalasi panel surya (solar cell)."
+        },
+        {
+          "role": "Lanjut Studi ke Perguruan Tinggi",
+          "detail": "Melanjutkan pendidikan S1 Teknik Elektro, Teknik Tenaga Listrik, atau Teknik Energi Terbarukan."
+        }
+      ],
+      "partners": [
+        "PJB",
+        "PLN UP3 Situbondo",
+        "PLN UPT Probolinggo",
+        "JIIPE",
+        "PT Pabrik Kertas Tjiwi Kimia Tbk",
+        "PT Sayap Mas Utama",
+        "PT Sasa Inti",
+        "PG Gending"
+      ]
+    },
+    {
+      "code": "DPB",
+      "name": "Desain Produksi Busana",
+      "category": "Teknologi",
+      "duration": "3 Tahun",
+      "quota": 40,
+      "students": 7,
+      "work_absorption": "95%",
+      "description": "Membekali siswa mulai dari riset tren, sketsa mode, konstruksi pola, draping, penjahitan haute couture, hingga produksi garmen dan fashion branding.",
+      "competencies": [
+        {
+          "name": "Fashion Sketch & Illustration",
+          "detail": "Menggambar sketsa mode manual dan digital (CorelDraw/Illustrator), moodboard, & analisis kain tekstil"
+        },
+        {
+          "name": "Pattern Making & Draping",
+          "detail": "Pembuatan pola busana wanita, pria, anak-anak, grading ukuran garmen, dan draping langsung pada manekin"
+        },
+        {
+          "name": "Garment & Haute Couture Sewing",
+          "detail": "Teknik menjahit halus busana pesta, kebaya modern, jas resmi (tailoring), & penyelesaian tangan (finishing)"
+        },
+        {
+          "name": "Fashion Branding & Merchandising",
+          "detail": "Strategi pemasaran busana, display busana (visual merchandising), kalkulasi HPP, dan manajemen butik"
+        }
+      ],
+      "careers": [
+        {
+          "role": "Fashion Designer",
+          "detail": "Merancang koleksi busana eksklusif untuk merek pribadi, butik, maupun brand fashion komersial."
+        },
+        {
+          "role": "Pattern Maker & Grader",
+          "detail": "Menghasilkan pola dasar busana dengan presisi tinggi di industri konveksi dan garmen ekspor."
+        },
+        {
+          "role": "Fashion Stylist & Visual Merchandiser",
+          "detail": "Menata gaya busana untuk pemotretan majalah, selebriti, dan display visual gerai ritel."
+        },
+        {
+          "role": "Supervisor Produksi Garmen",
+          "detail": "Mengawasi alur penjahitan massal di pabrik garmen untuk memastikan kualitas jahitan berstandar ekspor."
+        },
+        {
+          "role": "Costume Designer",
+          "detail": "Merancang kostum khusus untuk keperluan teater, perfilman, pertunjukan seni, dan peragaan busana."
+        },
+        {
+          "role": "Fashionpreneur / Pemilik Butik",
+          "detail": "Mendirikan brand pakaian mandiri, rumah jahit custom-made, dan toko busana online."
+        },
+        {
+          "role": "Lanjut Studi ke Perguruan Tinggi",
+          "detail": "Melanjutkan pendidikan S1 Tata Busana, Fashion Design, atau Manajemen Bisnis Mode."
+        }
+      ],
+      "partners": []
+    },
+    {
+      "code": "APHPi",
+      "name": "Agribisnis Pengolahan Hasil Perikanan",
+      "category": "Teknologi",
+      "duration": "3 Tahun",
+      "quota": 40,
+      "students": 3,
+      "work_absorption": "95%",
+      "description": "Membahas hilirisasi hasil perikanan melalui pengolahan diversifikasi, pengujian mutu dan mikrobiologi pangan, sanitasi HACCP/GMP, pengemasan vakum, dan retort sterilization.",
+      "competencies": [
+        {
+          "name": "Teknologi Pengolahan Ikan & Biologi Pangan",
+          "detail": "Penanganan bahan baku ikan, teknik pengolahan diversifikasi (bakso, kaki naga, abon ikan, kerupuk)"
+        },
+        {
+          "name": "Quality Assurance & HACCP",
+          "detail": "Pengujian mutu organoleptik, mikrobiologi pangan laboratorium, pengawasan sanitasi pabrik dan rantai dingin"
+        },
+        {
+          "name": "Pengemasan Modern & Pengawetan",
+          "detail": "Pengoperasian mesin vacuum packaging, pengalengan (canning), pasteurisasi, dan retort pouch packaging"
+        },
+        {
+          "name": "Manajemen Agribisnis Bahari",
+          "detail": "Analisis kelayakan usaha, sertifikasi BPOM/P-IRT & Halal, kalkulasi harga jual, dan digital marketing pangan"
+        }
+      ],
+      "careers": [
+        {
+          "role": "Quality Control (QC) & QA Industri Pangan",
+          "detail": "Mengawasi standar higienitas dan mutu pangan di pabrik pengolahan makanan laut."
+        },
+        {
+          "role": "Supervisor Produksi Pengolahan Pangan",
+          "detail": "Mengatur dan memimpin divisi pengolahan di industri perikanan skala nasional dan ekspor."
+        },
+        {
+          "role": "Food Product Development Technologist",
+          "detail": "Mengembangkan resep, formulasi bumbu, dan inovasi menu makanan beku (frozen seafood)."
+        },
+        {
+          "role": "Teknisi Laboratorium Kimia & Mikrobiologi",
+          "detail": "Menguji kelayakan sampel makanan dan keamanan cemaran mikroba produk pangan."
+        },
+        {
+          "role": "Petugas Penyuluh Perikanan Lapangan",
+          "detail": "Membina kelompok nelayan dan UMKM pengolah ikan di instansi dinas kelautan dan perikanan."
+        },
+        {
+          "role": "Fishery Food Entrepreneur",
+          "detail": "Membuka bisnis mandiri produk olahan ikan kemasan modern, kuliner seafood, dan frozen food."
+        },
+        {
+          "role": "Lanjut Studi ke Perguruan Tinggi",
+          "detail": "Melanjutkan pendidikan S1 Teknologi Hasil Perairan, Teknologi Pangan, atau Agribisnis Maritim."
+        }
+      ],
+      "partners": []
+    }
+  ],
+  "facilities": [
+    {
+      "name": "Lab Rekayasa Perangkat Lunak",
+      "program": "RPL",
+      "description": "Laboratorium pemrograman dan pengembangan perangkat lunak dengan workstation untuk praktik web, mobile, basis data, dan pengujian aplikasi.",
+      "equipment": [
+        "Komputer Workstation Pengembangan",
+        "Editor Kode dan IDE",
+        "Basis Data MySQL",
+        "Server Praktik Lokal",
+        "Proyektor Interaktif"
+      ]
+    },
+    {
+      "name": "Lab Teknik Komputer Jaringan",
+      "program": "TKJ",
+      "description": "Laboratorium jaringan untuk praktik instalasi kabel, konfigurasi router dan switch, administrasi server, serta keamanan jaringan.",
+      "equipment": [
+        "Router MikroTik",
+        "Switch Managed",
+        "Access Point",
+        "Patch Panel dan Kabel UTP",
+        "Fiber Optic Fusion Splicer",
+        "Server Praktik Jaringan"
+      ]
+    },
+    {
+      "name": "Studio Desain Komunikasi Visual",
+      "program": "DKV",
+      "description": "Studio kreatif untuk praktik desain grafis, fotografi, videografi, animasi, dan produksi konten digital.",
+      "equipment": [
+        "Komputer Grafis",
+        "Adobe Creative Cloud",
+        "Kamera DSLR/Mirrorless",
+        "Lighting Studio",
+        "Green Screen",
+        "Printer Foto"
+      ]
+    },
+    {
+      "name": "Lab Teknik Pembangkit Tenaga Listrik",
+      "program": "TPTL",
+      "description": "Laboratorium pembangkitan dan instalasi listrik untuk praktik pengoperasian panel, pengukuran, proteksi, dan pemeliharaan mesin listrik.",
+      "equipment": [
+        "Panel Simulasi Pembangkit",
+        "Generator Set",
+        "Motor Listrik AC/DC",
+        "Multimeter dan Tang Ampere",
+        "Alat Ukur Tahanan Isolasi",
+        "Trainer Instalasi Listrik"
+      ]
+    },
+    {
+      "name": "Lab Desain Produksi Busana",
+      "program": "DPB",
+      "description": "Laboratorium busana untuk praktik membuat pola, memotong, menjahit, dan menyelesaikan produk busana siap pakai.",
+      "equipment": [
+        "Mesin Jahit Industri",
+        "Mesin Obras",
+        "Meja Potong dan Pemotong Kain",
+        "Manekin/Dress Form",
+        "Setrika Uap",
+        "Rak Penyimpanan Kain dan Pola"
+      ]
+    },
+    {
+      "name": "Lab Agribisnis Pengolahan Hasil Perikanan",
+      "program": "APHPi",
+      "description": "Laboratorium pengolahan hasil perikanan untuk praktik pengujian mutu, pengolahan produk, pengemasan, dan penerapan sanitasi pangan.",
+      "equipment": [
+        "Meja Kerja Pengolahan Ikan",
+        "Penggiling dan Pencampur Daging Ikan",
+        "Vacuum Sealer",
+        "Timbangan Digital",
+        "Lemari Pendingin/Freezer",
+        "Alat Uji Mutu Sederhana"
+      ]
+    }
+  ],
+  "services": [
+    {
+      "name": "Fasilitas Lengkap",
+      "description": "Media pembelajaran berkualitas premium"
+    },
+    {
+      "name": "Lingkungan Nyaman",
+      "description": "Suasana nyaman dan menyenangkan"
+    },
+    {
+      "name": "Teaching Factory",
+      "description": "Pembelajaran Dibawah Bimbingan Industri Langsung"
+    },
+    {
+      "name": "Skilled Instructors",
+      "description": "Instruktur kompeten dan berkualifikasi tinggi"
+    }
+  ],
+  "extracurriculars": [
+    {
+      "name": "Pramuka",
+      "type": "Wajib",
+      "category": "Pembinaan Karakter",
+      "coach": "Kak. Ali",
+      "day": "Selasa",
+      "time": "07.00 - 09.00",
+      "location": "Lapangan SMKNJ",
+      "active_students": 244,
+      "achievements": 2
+    },
+    {
+      "name": "Volly Ball",
+      "type": "Pilihan",
+      "category": "Olahraga",
+      "coach": "Pak Jack",
+      "day": "Selasa",
+      "time": "11.00 - 13.00",
+      "location": "Lapangan SMKNJ",
+      "active_students": 21,
+      "achievements": 5
+    },
+    {
+      "name": "Pencak Silat",
+      "type": "Pilihan",
+      "category": "Olahraga",
+      "coach": "Pak Ula",
+      "day": "Selasa",
+      "time": "13.00 - 15.00",
+      "location": "Lapangan SMKNJ",
+      "active_students": 12,
+      "achievements": 3
+    },
+    {
+      "name": "Hadrah",
+      "type": "Pilihan",
+      "category": "Seni & Kreatif",
+      "coach": "Pak Aris",
+      "day": "Selasa",
+      "time": "11.00 - 13.00",
+      "location": "Depan TU",
+      "active_students": 0,
+      "achievements": 0
+    },
+    {
+      "name": "Badminton",
+      "type": "Pilihan",
+      "category": "Olahraga",
+      "coach": "Pak Tahid",
+      "day": "Selasa",
+      "time": "11.00 - 13.00",
+      "location": "Lapangan SMKNJ",
+      "active_students": 15,
+      "achievements": 0
+    },
+    {
+      "name": "Futsal",
+      "type": "Pilihan",
+      "category": "Olahraga",
+      "coach": "Pak Arif",
+      "day": "Selasa",
+      "time": "11.00 - 13.00",
+      "location": "Lapangan SMKNJ",
+      "active_students": 12,
+      "achievements": 0
+    },
+    {
+      "name": "Qori",
+      "type": "Pilihan",
+      "category": "Seni & Kreatif",
+      "coach": "Pak Sa'ari",
+      "day": "Selasa",
+      "time": "11.00 - 13.00",
+      "location": "Depan TU",
+      "active_students": 17,
+      "achievements": 0
+    },
+    {
+      "name": "Tata Boga",
+      "type": "Pilihan",
+      "category": "Seni & Kreatif",
+      "coach": "Bu Mazia",
+      "day": "Selasa",
+      "time": "13.00 - 15.00",
+      "location": "Ruangan Tata Boga SMKNJ",
+      "active_students": 3,
+      "achievements": 0
+    }
+  ],
+  "achievements": [
+    {
+      "title": "Juara 3 IT Software LKS Ma'arif NU dan SMK Pondok Pesantren Jawa Timur 2026",
+      "year": "2026",
+      "description": "Diraih oleh Zinedine Zidanir Rizki pada Lomba Kompetensi Siswa bidang IT Software."
+    },
+    {
+      "title": "Juara Harapan 3 Fashion Technology LKS Ma'arif NU dan SMK Pondok Pesantren Jawa Timur 2026",
+      "year": "2026",
+      "description": "Diraih oleh Ayda Noveliana Rahmawati pada Lomba Kompetensi Siswa bidang Fashion Technology."
+    },
+    {
+      "title": "Dua Penghargaan GEMPITA Awards Jawa Timur 2026",
+      "year": "2026",
+      "description": "Kepala Sekolah Ahmad Iqbal Yuliansyah meraih Peringkat III Kepala Sekolah Inovatif kategori Leadership Innovation, dan guru Nurul Laili Sofaria meraih Peringkat II Buku Fiksi kategori Apresiasi Penulis Buku."
+    },
+    {
+      "title": "Juara 3 Dramatisasi Puisi Expo Pendidikan PP Nurul Jadid 2026",
+      "year": "2026",
+      "description": "Diraih oleh Sanggar Seni AKSES SMK Nurul Jadid dalam Expo Pendidikan rangka Haul dan Harlah ke-77."
+    },
+    {
+      "title": "Juara 2 Festival Al-Banjari Expo Pendidikan PP Nurul Jadid 2026",
+      "year": "2026",
+      "description": "Diraih oleh Grup Hadrah Ummul Hayyat SMK Nurul Jadid dalam Expo Pendidikan rangka Haul dan Harlah ke-77."
+    },
+    {
+      "title": "Juara 2 Pilsapres Festival Santri Pondok Pesantren Nurul Jadid 2025",
+      "year": "2025",
+      "description": "Diraih oleh Anida Azzakiyyah dalam Pemilihan Santri Berprestasi."
+    },
+    {
+      "title": "Juara Harapan 2 Pilsapres Festival Santri Pondok Pesantren Nurul Jadid 2025",
+      "year": "2025",
+      "description": "Diraih oleh M. Zakiy Al-Bukhori dalam Pemilihan Santri Berprestasi."
+    },
+    {
+      "title": "Finalis English Essay Pitching Festival Santri Nurul Jadid 2025",
+      "year": "2025",
+      "description": "Diraih oleh Belva Afrista Nur Latif dan Atiqah Khansa Mahendra."
+    }
+  ],
+  "alumni": [
+    {
+      "name": "Rahmad Hidayatullah",
+      "job": "Kepala Jurusan RPL - SMK Nurul Jadid",
+      "message": "Tidak ada kata yang cukup untuk menggambarkan betapa bersyukurnya saya menjadi bagian dari SMK Nurul Jadid. Sebagai alumni, saya merasakan sendiri kualitas pendidikan dan nilai-nilai yang ditanamkan di sekolah ini. Kini, sebagai pengajar dan kepala jurusan, saya berkomitmen untuk meneruskan tradisi keunggulan yang sudah tertanam kuat di sini. SMK Nurul Jadid tidak hanya membentuk saya menjadi profesional yang kompeten, tetapi juga pribadi yang berkarakter. Terima kasih SMK Nurul Jadid atas semua pengalaman dan pembelajaran berharga yang telah diberikan."
+    },
+    {
+      "name": "Adhe Wahyu Pratama",
+      "job": "Bag. IT Support - PT Telkom Indonesia",
+      "message": "Saya sangat bersyukur menjadi alumni SMK Nurul Jadid yang telah membekali saya dengan keterampilan dan pengetahuan yang mendalam di bidang IT. Berkat pendidikan yang saya terima di sana, kini saya dapat bekerja sebagai IT Support di Telkom Indonesia. Pengalaman belajar di SMK Nurul Jadid tidak hanya memberikan saya kompetensi teknis, tetapi juga etos kerja yang kuat dan kemampuan untuk terus beradaptasi dalam industri teknologi yang berkembang pesat. Terima kasih kepada seluruh guru dan staf di SMK Nurul Jadid yang telah membantu saya mencapai karier impian saya."
+    },
+    {
+      "name": "Muhammad Fadil Hasan",
+      "job": "Bag. Game Developer - PT Khailabs Kreatif Media",
+      "message": "Saya merasa sangat bangga menjadi alumni SMK Nurul Jadid, yang telah memberikan dasar kuat dalam bidang teknologi dan pengembangan perangkat lunak. Pendidikan dan pelatihan yang saya terima di SMK Nurul Jadid sangat berperan dalam kesuksesan karier saya saat ini sebagai Game Developer di PT. KhaiLabs Kreatif Media. Berkat bimbingan para guru dan kurikulum yang relevan, saya dapat mengembangkan keterampilan dan kreativitas yang dibutuhkan di industri game. Terima kasih SMK Nurul Jadid atas segala ilmu dan pengalaman berharga yang telah diberikan."
+    },
+    {
+      "name": "Didin Fakhrudin",
+      "job": "Bag. Website Developer - PT Global Intermedia",
+      "message": "Saya sangat berterima kasih kepada SMK Nurul Jadid atas pendidikan yang luar biasa dan bimbingan yang telah saya terima. Sebagai alumni, saya merasa bangga dan bersyukur karena ilmu dan keterampilan yang saya dapatkan di sekolah ini telah membawa saya ke karier yang sukses sebagai Website Developer di PT Global Intermedia. Pengalaman belajar di SMK Nurul Jadid tidak hanya membekali saya dengan pengetahuan teknis yang kuat, tetapi juga dengan kemampuan berpikir kritis dan problem-solving yang sangat dibutuhkan dalam dunia kerja. Terima kasih kepada seluruh guru dan staf yang telah mendukung dan membimbing saya selama ini."
+    }
+  ],
+  "staff": [
+    {
+      "name": "Ahmad Iqbal Yuliansyah, S.E., M.M.",
+      "role": "Kepala Sekolah"
+    },
+    {
+      "name": "Danil Abdillah, S.Pd.",
+      "role": "Wakil Kepala Sekolah Bidang Kesiswaan"
+    },
+    {
+      "name": "Mahfud Syamsedhadi, S.Kom.",
+      "role": "Wakil Kepala Sekolah Bidang Sarana Prasarana"
+    },
+    {
+      "name": "Abdul Hadi, M.Pd.",
+      "role": "Wakil Kepala Sekolah Bidang HUBIN"
+    },
+    {
+      "name": "Rahmad Hidayatullah, S.Kom.",
+      "role": "Wakil Kepala Sekolah Bidang Kurikulum"
+    },
+    {
+      "name": "Saleh Bin Abdurrahman, S.Kom.",
+      "role": "Ketua Program Keahlian TKJ"
+    },
+    {
+      "name": "Moh. Zuhri, S.Kom.",
+      "role": "Ketua Program Keahlian DKV"
+    },
+    {
+      "name": "M. Ja'far Ilham R, S.Kom.",
+      "role": "Ketua Program Keahlian RPL"
+    },
+    {
+      "name": "Hairul Umam, S.t.",
+      "role": "Ketua Program Keahlian TPTL"
+    },
+    {
+      "name": "Fifin Priandono, M.Pd.",
+      "role": "Koordinator KPK Putra"
+    },
+    {
+      "name": "Badrul Rizal Ramadhan, S.Kom.",
+      "role": "Kepala Tata Usaha"
+    },
+    {
+      "name": "Nuria Mentari, S.Pd.",
+      "role": "Ketua Program Keahlian APHPi"
+    },
+    {
+      "name": "Oktaviar Rudianto, S.Kom.",
+      "role": "Kepala Laboratorium Jaringan"
+    },
+    {
+      "name": "Ahmad Mujtahid, S.Pd.",
+      "role": "Pembina OSIS Ekstrakurikuler Putra"
+    },
+    {
+      "name": "Maryatus Shalihah, S.Pd.",
+      "role": "Pembina OSIS Ekstrakurikuler Putri"
+    },
+    {
+      "name": "Zainul Anwar, S.Kom.",
+      "role": "Koordinator Penegak Kedisiplinan (KPK) Putra"
+    },
+    {
+      "name": "Saidaturrohmah, M.Pd.I.",
+      "role": "Koordinator Penegak Kedisiplinan (KPK) dan Keputrian"
+    },
+    {
+      "name": "Moh. Arisyur Rahman, S.Pd.",
+      "role": "Koordinator Keagamaan dan MADIN"
+    },
+    {
+      "name": "Moh. Abdurohim, M.Pd.",
+      "role": "Bendahara Sekolah"
+    },
+    {
+      "name": "Sa'ari, M.Pd.",
+      "role": "Staf Tata Usaha Bidang Akademik dan Piket; Staf Tata Usaha Bidang Kesiswaan dan Umum"
+    },
+    {
+      "name": "Moh. Wahyu Ramadhan",
+      "role": "Staf Tata Usaha Bidang Sarana dan Prasarana"
+    },
+    {
+      "name": "Moh. Arief Hariyanto, M.Pd.",
+      "role": "Guru"
+    },
+    {
+      "name": "Nurul Iman, M.Pd.I.",
+      "role": "Guru"
+    },
+    {
+      "name": "Subaidi, S.Kom.",
+      "role": "Guru"
+    },
+    {
+      "name": "Amirul Najah, S.Pd.I.",
+      "role": "Guru"
+    },
+    {
+      "name": "Mashudi, S.Kom.",
+      "role": "Guru"
+    },
+    {
+      "name": "Dian Isnaeni, S.Pd.",
+      "role": "Guru"
+    },
+    {
+      "name": "Nurul Laili Sofaria, S.Kom.",
+      "role": "Guru"
+    },
+    {
+      "name": "Fathorrozi, M.Pd.",
+      "role": "Guru"
+    },
+    {
+      "name": "Ainul Mustafid, M.Pd.",
+      "role": "Guru"
+    },
+    {
+      "name": "Abdul Halim",
+      "role": "Guru"
+    },
+    {
+      "name": "Abdul Manaf Firdaus, M.Pd.",
+      "role": "Guru"
+    },
+    {
+      "name": "Haris Firdaus, S.Kom.",
+      "role": "Guru"
+    },
+    {
+      "name": "Hendra Dwi Saputra",
+      "role": "Guru"
+    },
+    {
+      "name": "Ahmad Mukarrom, S.E.",
+      "role": "Guru"
+    },
+    {
+      "name": "Hernawati Ningtyas, S.Kom.",
+      "role": "Guru"
+    },
+    {
+      "name": "Eka Rizkiyah Cindiya Putri, S.Kom.",
+      "role": "Guru"
+    },
+    {
+      "name": "Taslima Nashrin, S.Si.",
+      "role": "Ketua Program Keahlian APHPi"
+    },
+    {
+      "name": "Ahmad Muzani, S.Kom.",
+      "role": "Guru"
+    },
+    {
+      "name": "Mujiburrohman, S.Kom.",
+      "role": "Guru Mata Pelajaran"
+    },
+    {
+      "name": "Aulia Akbar Maulana, S.Kom.",
+      "role": "Guru Mata Pelajaran"
+    },
+    {
+      "name": "Ahmad Agus Fannani, M.Pd.",
+      "role": "Guru Mata Pelajaran"
+    }
+  ],
+  "faq": [
+    {
+      "question": "Apa saja program keahlian di SMK Nurul Jadid?",
+      "answer": "SMK Nurul Jadid memiliki enam program keahlian: Rekayasa Perangkat Lunak (RPL), Teknik Komputer dan Jaringan (TKJ), Desain Komunikasi Visual (DKV), Teknik Pembangkit Tenaga Listrik (TPTL), Desain Produksi Busana (DPB), dan Agribisnis Pengolahan Hasil Perikanan (APHPi)."
+    },
+    {
+      "question": "Kapan dan di mana Expo Pendidikan dan Bazar UMKM 2027 dilaksanakan?",
+      "answer": "Expo Pendidikan dan Bazar UMKM 2027 berlangsung 1 sampai 4 Januari 2027 di Pondok Pesantren Nurul Jadid, Karanganyar, Paiton, Probolinggo."
+    },
+    {
+      "question": "Kapan acara Haul Masyayikh dan Harlah ke-78?",
+      "answer": "Puncak Haul Masyayikh dan Harlah ke-78 Pondok Pesantren Nurul Jadid dilaksanakan Ahad, 3 Januari 2027. Haul Masyayikh pukul 08.00 WIB dan Harlah ke-78 pukul 20.00 WIB, dengan tema Meneguhkan Tradisi, Melanjutkan Kebermanfaatan."
+    },
+    {
+      "question": "Di mana lokasi SMK Nurul Jadid?",
+      "answer": "SMK Nurul Jadid berada di Jalan KH. Zaini Mun'im, Dusun Tanjung Lor, Desa Karanganyar, Kecamatan Paiton, Kabupaten Probolinggo, Jawa Timur, di kawasan Pondok Pesantren Nurul Jadid."
+    },
+    {
+      "question": "Bagaimana cara mendaftar atau menghubungi SMK Nurul Jadid?",
+      "answer": "Pendaftaran santri baru dapat diakses melalui psb.nuruljadid.net. Informasi lebih lanjut bisa ditanyakan melalui WhatsApp 0812-5907-5405, telepon 0822-6468-2385, email smknurja.paiton@gmail.com, atau situs www.smknj.sch.id."
+    },
+    {
+      "question": "Apakah lulusan SMK Nurul Jadid mudah terserap dunia kerja?",
+      "answer": "Program keahlian SMK Nurul Jadid memiliki serapan kerja 95 persen dan didukung kemitraan dengan dunia usaha serta dunia industri, Teaching Factory, dan praktik kerja lapangan."
+    },
+    {
+      "question": "Apa saja ekstrakurikuler di SMK Nurul Jadid?",
+      "answer": "Ekstrakurikuler yang tersedia adalah Pramuka (wajib), Bola Voli, Pencak Silat, Hadrah, Badminton, Futsal, Qori, dan Tata Boga."
+    },
+    {
+      "question": "Apa keunggulan SMK Nurul Jadid?",
+      "answer": "SMK Nurul Jadid berada di lingkungan Pondok Pesantren Nurul Jadid, menerapkan kurikulum berbasis industri dan Teaching Factory, didukung guru berpengalaman, laboratorium praktik, serta program budaya kerja 5R dan nilai-nilai kepesantrenan."
+    },
+    {
+      "question": "Berapa biaya pendaftaran atau biaya sekolah?",
+      "answer": "Informasi biaya belum tersedia di basis pengetahuan ini. Silakan hubungi sekolah melalui WhatsApp 0812-5907-5405 atau email smknurja.paiton@gmail.com."
+    },
+    {
+      "question": "Di mana lokasi booth SMK Nurul Jadid di Expo?",
+      "answer": "Lokasi spesifik booth belum tercantum dalam data. Silakan tanyakan kepada panitia Expo Pendidikan atau ikuti petunjuk lokasi di area Pondok Pesantren Nurul Jadid."
+    }
+  ],
+  "notes": [
+    "Data profil bersumber dari databasesmknj.sql, situs smknj.sch.id, dan nuruljadid.net.",
+    "Untuk pertanyaan di luar data yang tersedia, sampaikan dengan jujur bahwa informasinya belum tersedia."
+  ]
+}

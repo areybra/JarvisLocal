@@ -1,0 +1,32 @@
+# Local models and virtualenvs (download with scripts/setup_models.py)
+.venv/
+models/
+voices/
+*.onnx
+*.onnx.json
+
+# Local overrides and runtime files
+.config.json
+*.log
+*.tmp
+.jarvis/
+local_knowledge_online.json
+global_knowledge/harvester_state.json
+crawler_state.db
+crawler_state.db-wal
+crawler_state.db-shm
+global_knowledge/sources/web_crawl.jsonl
+
+# Dump database lokal berisi data akun/sensitif (tidak untuk repo publik)
+databasesmknj.sql
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Editor / OS
+.DS_Store
+.idea/
+.vscode/
+.playwright-mcp/

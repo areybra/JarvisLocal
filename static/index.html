@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#050811" />
+  <title>J.A.R.V.I.S. — Asisten SMK Nurul Jadid</title>
+  <link rel="icon" type="image/svg+xml" href="/static/favicon.svg" />
+  <link rel="stylesheet" href="/static/style.css" />
+</head>
+<body data-state="IDLE">
+  <canvas id="hud" aria-hidden="true"></canvas>
+  <div class="ambient-vignette" aria-hidden="true"></div>
+  <div class="ambient-grid" aria-hidden="true"></div>
+  <div class="scanlines" aria-hidden="true"></div>
+
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-mark" aria-hidden="true"><span></span></div>
+      <div class="brand-copy">
+        <div class="brand-title">J.A.R.V.I.S.</div>
+        <div class="brand-sub" id="boothLabel">SMK NURUL JADID · EXPO HARLAH &amp; HAUL KE-78</div>
+      </div>
+    </div>
+
+    <div class="state-chip" id="stateChip">
+      <span class="state-chip-dot" aria-hidden="true"></span>
+      <span id="statusLabel">SISTEM SIAGA</span>
+    </div>
+
+    <div class="topbar-right">
+      <div class="conn-chip" id="connChip" data-mode="connecting">
+        <span class="conn-dot" id="connDot" aria-hidden="true"></span>
+        <span id="connText">MENYAMBUNG LOKAL</span>
+      </div>
+      <div class="clock" id="clock">--:--:--</div>
+    </div>
+  </header>
+
+  <div class="corner corner-tl" aria-hidden="true"></div>
+  <div class="corner corner-tr" aria-hidden="true"></div>
+  <div class="corner corner-bl" aria-hidden="true"></div>
+  <div class="corner corner-br" aria-hidden="true"></div>
+
+  <main class="stage">
+    <button class="ptt-zone" id="pttZone" type="button" tabindex="-1"
+            aria-label="Tahan tombol untuk bertanya kepada J.A.R.V.I.S."></button>
+
+    <div class="state-caption" id="stateCaption">SISTEM SIAGA — TAHAN SPASI UNTUK BERTANYA</div>
+    <div class="state-sub" id="stateSub">Tekan dan tahan tombol Spasi, lalu ajukan pertanyaan Anda</div>
+    <div class="thinking-loader" id="thinkingLoader" aria-hidden="true">
+      <span></span><span></span><span></span><span></span><span></span>
+    </div>
+  </main>
+
+  <section class="subtitle-dock" id="subtitleDock" aria-live="polite" data-visible="false">
+    <div class="subtitle-row subtitle-question" id="questionRow">
+      <span class="subtitle-tag">PENGUNJUNG</span>
+      <span class="subtitle-text" id="questionText"></span>
+    </div>
+    <div class="subtitle-row subtitle-answer" id="answerRow">
+      <span class="subtitle-tag tag-ai">J.A.R.V.I.S.</span>
+      <span class="subtitle-text" id="answerText"></span>
+    </div>
+  </section>
+
+  <div class="hud-hint" id="hudHint">TAHAN <kbd>SPASI</kbd> UNTUK BERTANYA</div>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script src="/static/app.js" defer></script>
+</body>
+</html>

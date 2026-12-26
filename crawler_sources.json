@@ -1,0 +1,526 @@
+{
+  "settings": {
+    "request_delay_seconds": 1.0,
+    "timeout_seconds": 30.0,
+    "max_retries": 3,
+    "user_agent": "JarvisKnowledgeBot/1.0 (SMK Nurul Jadid; crawler sopan untuk pelatihan AI)",
+    "respect_robots": true,
+    "max_items_per_source": 200,
+    "chunk_chars": 600,
+    "min_text_chars": 80,
+    "crawl_interval_hours": 24,
+    "max_concurrent_per_source": 3
+  },
+  "sources": [
+    {
+      "source_id": "wikipedia_id",
+      "name": "Wikipedia Indonesia",
+      "source_type": "api_json",
+      "base_url": "https://id.wikipedia.org/w/api.php",
+      "query_template": "?action=query&list=search&srsearch={query}&srlimit={limit}&format=json",
+      "path_to_items": "query.search",
+      "field_map": {
+        "title": "title",
+        "text": "snippet",
+        "source_url": "pageid"
+      },
+      "url_builder": "https://id.wikipedia.org/?curid={pageid}",
+      "queries": ["pengetahuan umum", "sains", "sejarah", "geografi", "teknologi"],
+      "rate_min_delay": 1.0,
+      "max_items_per_cycle": 100,
+      "keywords": ["wikipedia", "ensiklopedia"],
+      "enabled": true
+    },
+    {
+      "source_id": "wikipedia_en",
+      "name": "Wikipedia English",
+      "source_type": "api_json",
+      "base_url": "https://en.wikipedia.org/w/api.php",
+      "query_template": "?action=query&list=search&srsearch={query}&srlimit={limit}&format=json",
+      "path_to_items": "query.search",
+      "field_map": {
+        "title": "title",
+        "text": "snippet",
+        "source_url": "pageid"
+      },
+      "url_builder": "https://en.wikipedia.org/?curid={pageid}",
+      "queries": ["science", "history", "geography", "technology", "education"],
+      "rate_min_delay": 1.0,
+      "max_items_per_cycle": 100,
+      "keywords": ["wikipedia", "encyclopedia"],
+      "enabled": true
+    },
+    {
+      "source_id": "openalex",
+      "name": "OpenAlex",
+      "source_type": "api_json",
+      "base_url": "https://api.openalex.org/works",
+      "query_template": "?search={query}&per-page={limit}&cursor={cursor}&mailto=jarvis@smknj.sch.id",
+      "path_to_items": "results",
+      "field_map": {
+        "title": "title",
+        "text": "abstract_inverted_index",
+        "source_url": "doi",
+        "published": "publication_date"
+      },
+      "abstract_handler": "openalex_inverted_index",
+      "queries": ["machine learning", "climate change", "public health", "education", "renewable energy"],
+      "rate_min_delay": 0.5,
+      "max_items_per_cycle": 100,
+      "keywords": ["openalex", "research", "academic"],
+      "enabled": true
+    },
+    {
+      "source_id": "crossref",
+      "name": "Crossref",
+      "source_type": "api_json",
+      "base_url": "https://api.crossref.org/works",
+      "query_template": "?query={query}&rows={limit}&cursor={cursor}",
+      "path_to_items": "message.items",
+      "field_map": {
+        "title": "title",
+        "text": "abstract",
+        "source_url": "DOI",
+        "published": "published"
+      },
+      "queries": ["science", "technology", "education", "health", "environment"],
+      "rate_min_delay": 1.0,
+      "max_items_per_cycle": 100,
+      "keywords": ["crossref", "research", "academic"],
+      "enabled": true
+    },
+    {
+      "source_id": "arxiv",
+      "name": "arXiv",
+      "source_type": "api_feed",
+      "base_url": "http://export.arxiv.org/api/query",
+      "query_template": "?search_query=all:{query}&start={start}&max_results={limit}",
+      "path_to_items": "feed.entry",
+      "field_map": {
+        "title": "title",
+        "text": "summary",
+        "source_url": "id",
+        "published": "published"
+      },
+      "queries": ["machine learning", "artificial intelligence", "computer science", "physics", "mathematics"],
+      "rate_min_delay": 3.0,
+      "max_items_per_cycle": 50,
+      "keywords": ["arxiv", "preprint", "research"],
+      "enabled": true
+    },
+    {
+      "source_id": "semantic_scholar",
+      "name": "Semantic Scholar",
+      "source_type": "api_json",
+      "base_url": "https://api.semanticscholar.org/graph/v1/paper/search",
+      "query_template": "?query={query}&limit={limit}&offset={offset}&fields=title,abstract,url,year,externalIds",
+      "path_to_items": "data",
+      "field_map": {
+        "title": "title",
+        "text": "abstract",
+        "source_url": "url",
+        "published": "year"
+      },
+      "queries": ["deep learning", "natural language processing", "computer vision", "robotics"],
+      "rate_min_delay": 1.0,
+      "max_items_per_cycle": 100,
+      "keywords": ["semantic scholar", "research", "AI"],
+      "enabled": true
+    },
+    {
+      "source_id": "europe_pmc",
+      "name": "Europe PMC",
+      "source_type": "api_json",
+      "base_url": "https://www.ebi.ac.uk/europepmc/webservices/rest/search",
+      "query_template": "?query={query}&format=json&pageSize={limit}&cursorMark={cursor}",
+      "path_to_items": "resultList.result",
+      "field_map": {
+        "title": "title",
+        "text": "abstractText",
+        "source_url": "doi",
+        "published": "firstPublicationDate"
+      },
+      "queries": ["medicine", "health", "biology", "clinical", "pharmacology"],
+      "rate_min_delay": 1.0,
+      "max_items_per_cycle": 100,
+      "keywords": ["europe pmc", "biomedical", "research"],
+      "enabled": true
+    },
+    {
+      "source_id": "pubmed",
+      "name": "PubMed",
+      "source_type": "api_json",
+      "base_url": "https://eutils.ncbi.nlm.nih.gov/entrez/eutils/esearch.fcgi",
+      "query_template": "?db=pubmed&term={query}&retmax={limit}&retstart={start}&retmode=json",
+      "path_to_items": "esearchresult.idlist",
+      "field_map": {
+        "title": "id",
+        "text": "id",
+        "source_url": "id"
+      },
+      "detail_url": "https://eutils.ncbi.nlm.nih.gov/entrez/eutils/esummary.fcgi?db=pubmed&id={id}&retmode=json",
+      "queries": ["medicine", "health", "biology", "clinical trials"],
+      "rate_min_delay": 1.0,
+      "max_items_per_cycle": 50,
+      "keywords": ["pubmed", "biomedical", "research"],
+      "enabled": true
+    },
+    {
+      "source_id": "zenodo",
+      "name": "Zenodo",
+      "source_type": "api_json",
+      "base_url": "https://zenodo.org/api/records",
+      "query_template": "?q={query}&size={limit}&page={page}",
+      "path_to_items": "hits.hits",
+      "field_map": {
+        "title": "metadata.title",
+        "text": "metadata.description",
+        "source_url": "links.self",
+        "published": "metadata.publication_date"
+      },
+      "queries": ["dataset", "research", "education", "open science"],
+      "rate_min_delay": 1.0,
+      "max_items_per_cycle": 100,
+      "keywords": ["zenodo", "repository", "open access"],
+      "enabled": true
+    },
+    {
+      "source_id": "datacite",
+      "name": "DataCite",
+      "source_type": "api_json",
+      "base_url": "https://api.datacite.org/dois",
+      "query_template": "?query={query}&page[size]={limit}&page[number]={page}",
+      "path_to_items": "data",
+      "field_map": {
+        "title": "attributes.titles",
+        "text": "attributes.descriptions",
+        "source_url": "attributes.url",
+        "published": "attributes.published"
+      },
+      "queries": ["dataset", "research data", "education"],
+      "rate_min_delay": 1.0,
+      "max_items_per_cycle": 100,
+      "keywords": ["datacite", "dataset", "research"],
+      "enabled": true
+    },
+    {
+      "source_id": "project_gutenberg",
+      "name": "Project Gutenberg",
+      "source_type": "api_json",
+      "base_url": "https://gutendex.com/books",
+      "query_template": "?search={query}&page={page}",
+      "path_to_items": "results",
+      "field_map": {
+        "title": "title",
+        "text": "authors",
+        "source_url": "formats",
+        "published": "copyright"
+      },
+      "queries": ["science", "history", "philosophy", "literature"],
+      "rate_min_delay": 1.0,
+      "max_items_per_cycle": 100,
+      "keywords": ["gutenberg", "ebook", "literature"],
+      "enabled": true
+    },
+    {
+      "source_id": "library_of_congress",
+      "name": "Library of Congress",
+      "source_type": "api_json",
+      "base_url": "https://www.loc.gov/books/",
+      "query_template": "?fo=json&c={limit}&q={query}&sp={page}",
+      "path_to_items": "results",
+      "field_map": {
+        "title": "title",
+        "text": "description",
+        "source_url": "url",
+        "published": "date"
+      },
+      "queries": ["science", "history", "education", "indonesia"],
+      "rate_min_delay": 1.0,
+      "max_items_per_cycle": 100,
+      "keywords": ["library of congress", "books", "archive"],
+      "enabled": true
+    },
+    {
+      "source_id": "nasa",
+      "name": "NASA",
+      "source_type": "api_json",
+      "base_url": "https://images.nasa.gov/api/search",
+      "query_template": "?q={query}&media_type=image&size={limit}&page={page}",
+      "path_to_items": "collection.items",
+      "field_map": {
+        "title": "data.title",
+        "text": "data.description",
+        "source_url": "href",
+        "published": "data.date_created"
+      },
+      "queries": ["earth", "space", "climate", "astronomy"],
+      "rate_min_delay": 1.0,
+      "max_items_per_cycle": 50,
+      "keywords": ["nasa", "space", "science"],
+      "enabled": true
+    },
+    {
+      "source_id": "smithsonian",
+      "name": "Smithsonian Open Access",
+      "source_type": "api_json",
+      "base_url": "https://api.si.edu/openaccess/api/v1.0/search",
+      "query_template": "?q={query}&rows={limit}&start={start}&api_key=demo",
+      "path_to_items": "response.rows",
+      "field_map": {
+        "title": "title",
+        "text": "description",
+        "source_url": "url",
+        "published": "datemodified"
+      },
+      "queries": ["culture", "history", "science", "art"],
+      "rate_min_delay": 1.0,
+      "max_items_per_cycle": 100,
+      "keywords": ["smithsonian", "museum", "archive"],
+      "enabled": true
+    },
+    {
+      "source_id": "world_bank",
+      "name": "World Bank",
+      "source_type": "api_json",
+      "base_url": "https://api.worldbank.org/v2/project",
+      "query_template": "?format=json&per_page={limit}&page={page}&qterm={query}",
+      "path_to_items": "1",
+      "field_map": {
+        "title": "project_name",
+        "text": "project_abstract",
+        "source_url": "projurl",
+        "published": "boardapprovaldate"
+      },
+      "queries": ["education", "health", "infrastructure", "indonesia"],
+      "rate_min_delay": 1.0,
+      "max_items_per_cycle": 100,
+      "keywords": ["world bank", "development", "economics"],
+      "enabled": true
+    },
+    {
+      "source_id": "unesco",
+      "name": "UNESCO",
+      "source_type": "api_json",
+      "base_url": "https://api.unesco.org/",
+      "query_template": "search?query={query}&rows={limit}&start={start}",
+      "path_to_items": "results",
+      "field_map": {
+        "title": "title",
+        "text": "description",
+        "source_url": "url",
+        "published": "date"
+      },
+      "queries": ["education", "culture", "science", "heritage"],
+      "rate_min_delay": 1.0,
+      "max_items_per_cycle": 50,
+      "keywords": ["unesco", "education", "culture"],
+      "enabled": true
+    },
+    {
+      "source_id": "oecd",
+      "name": "OECD",
+      "source_type": "api_json",
+      "base_url": "https://stats.oecd.org/SDMX-JSON/data",
+      "query_template": "?query={query}&startTime={start}&endTime={end}",
+      "path_to_items": "structure.datasets",
+      "field_map": {
+        "title": "name",
+        "text": "description",
+        "source_url": "id",
+        "published": "startPeriod"
+      },
+      "queries": ["economy", "education", "employment", "trade"],
+      "rate_min_delay": 1.0,
+      "max_items_per_cycle": 50,
+      "keywords": ["oecd", "economics", "statistics"],
+      "enabled": true
+    },
+    {
+      "source_id": "eurostat",
+      "name": "Eurostat",
+      "source_type": "api_json",
+      "base_url": "https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data",
+      "query_template": "?format=JSON&lang=en",
+      "path_to_items": "value",
+      "field_map": {
+        "title": "id",
+        "text": "id",
+        "source_url": "id"
+      },
+      "queries": ["economy", "employment", "trade"],
+      "rate_min_delay": 1.0,
+      "max_items_per_cycle": 50,
+      "keywords": ["eurostat", "europe", "statistics"],
+      "enabled": true
+    },
+    {
+      "source_id": "our_world_in_data",
+      "name": "Our World in Data",
+      "source_type": "page_html",
+      "base_url": "https://ourworldindata.org/",
+      "query_template": "",
+      "path_to_items": null,
+      "field_map": {},
+      "crawl_pages": [
+        "/grapher/carbon-dioxide-emissions",
+        "/grapher/extreme-poverty",
+        "/grapher/life-expectancy",
+        "/grapher/global-education"
+      ],
+      "rate_min_delay": 2.0,
+      "max_items_per_cycle": 20,
+      "keywords": ["our world in data", "global data", "development"],
+      "enabled": true
+    },
+    {
+      "source_id": "usgs",
+      "name": "USGS",
+      "source_type": "api_json",
+      "base_url": "https://earthquake.usgs.gov/fdsnws/event/1/query",
+      "query_template": "?format=geojson&limit={limit}&starttime={start}&endtime={end}&orderby=time",
+      "path_to_items": "features",
+      "field_map": {
+        "title": "properties.title",
+        "text": "properties.place",
+        "source_url": "properties.url",
+        "published": "properties.time"
+      },
+      "queries": ["earthquake"],
+      "rate_min_delay": 1.0,
+      "max_items_per_cycle": 100,
+      "keywords": ["usgs", "earthquake", "geology"],
+      "enabled": true
+    },
+    {
+      "source_id": "noaa",
+      "name": "NOAA",
+      "source_type": "api_json",
+      "base_url": "https://www.ncdc.noaa.gov/cdo-web/api/v2/data",
+      "query_template": "?datasetid=GHCND&limit={limit}&offset={offset}",
+      "path_to_items": "results",
+      "field_map": {
+        "title": "station",
+        "text": "value",
+        "source_url": "station",
+        "published": "date"
+      },
+      "requires_api_key": true,
+      "queries": ["climate", "weather"],
+      "rate_min_delay": 1.0,
+      "max_items_per_cycle": 50,
+      "keywords": ["noaa", "climate", "weather"],
+      "enabled": true
+    },
+    {
+      "source_id": "gbif",
+      "name": "GBIF",
+      "source_type": "api_json",
+      "base_url": "https://api.gbif.org/v1/occurrence/search",
+      "query_template": "?q={query}&limit={limit}&offset={offset}",
+      "path_to_items": "results",
+      "field_map": {
+        "title": "scientificName",
+        "text": "vernacularName",
+        "source_url": "key",
+        "published": "eventDate"
+      },
+      "queries": ["species", "biodiversity", "animal", "plant"],
+      "rate_min_delay": 1.0,
+      "max_items_per_cycle": 100,
+      "keywords": ["gbif", "biodiversity", "species"],
+      "enabled": true
+    },
+    {
+      "source_id": "stack_exchange",
+      "name": "Stack Exchange",
+      "source_type": "api_json",
+      "base_url": "https://api.stackexchange.com/2.3/search/advanced",
+      "query_template": "?order=desc&sort=relevance&q={query}&pagesize={limit}&page={page}&site=stackoverflow",
+      "path_to_items": "items",
+      "field_map": {
+        "title": "title",
+        "text": "body",
+        "source_url": "link",
+        "published": "creation_date"
+      },
+      "queries": ["python", "javascript", "programming", "tutorial"],
+      "rate_min_delay": 1.0,
+      "max_items_per_cycle": 100,
+      "keywords": ["stack exchange", "programming", "Q&A"],
+      "enabled": true
+    },
+    {
+      "source_id": "google_books",
+      "name": "Google Books",
+      "source_type": "api_json",
+      "base_url": "https://www.googleapis.com/books/v1/volumes",
+      "query_template": "?q={query}&maxResults={limit}&startIndex={start}",
+      "path_to_items": "items",
+      "field_map": {
+        "title": "volumeInfo.title",
+        "text": "volumeInfo.description",
+        "source_url": "volumeInfo.infoLink",
+        "published": "volumeInfo.publishedDate"
+      },
+      "queries": ["science", "history", "education", "technology"],
+      "rate_min_delay": 1.0,
+      "max_items_per_cycle": 100,
+      "keywords": ["google books", "books", "literature"],
+      "enabled": true
+    },
+    {
+      "source_id": "dbpedia",
+      "name": "DBpedia",
+      "source_type": "api_json",
+      "base_url": "https://lookup.dbpedia.org/api/search",
+      "query_template": "?query={query}&maxResults={limit}&format=json",
+      "path_to_items": "docs",
+      "field_map": {
+        "title": "label",
+        "text": "comment",
+        "source_url": "uri",
+        "published": "label"
+      },
+      "queries": ["indonesia", "education", "science", "culture"],
+      "rate_min_delay": 1.0,
+      "max_items_per_cycle": 100,
+      "keywords": ["dbpedia", "linked data", "ontology"],
+      "enabled": true
+    },
+    {
+      "source_id": "wikidata",
+      "name": "Wikidata",
+      "source_type": "api_json",
+      "base_url": "https://www.wikidata.org/w/api.php",
+      "query_template": "?action=wbsearchentities&search={query}&language=en&format=json&limit={limit}",
+      "path_to_items": "search",
+      "field_map": {
+        "title": "label",
+        "text": "description",
+        "source_url": "id",
+        "published": "id"
+      },
+      "url_builder": "https://www.wikidata.org/wiki/{id}",
+      "queries": ["indonesia", "science", "history", "geography"],
+      "rate_min_delay": 1.0,
+      "max_items_per_cycle": 100,
+      "keywords": ["wikidata", "knowledge graph", "wikipedia"],
+      "enabled": true
+    },
+    {
+      "source_id": "common_crawl",
+      "name": "Common Crawl Index",
+      "source_type": "api_json",
+      "base_url": "https://index.commoncrawl.org/CC-MAIN-2024-10-index",
+      "query_template": "?url={query}&output=json&filter=status:200&limit={limit}",
+      "path_to_items": null,
+      "field_map": {},
+      "queries": ["smknj.sch.id", "nuruljadid.net"],
+      "rate_min_delay": 2.0,
+      "max_items_per_cycle": 50,
+      "keywords": ["common crawl", "web archive"],
+      "enabled": true
+    }
+  ]
+}

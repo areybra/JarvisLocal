@@ -1,0 +1,19 @@
+[Unit]
+Description=J.A.R.V.I.S. kiosk display (Chromium fullscreen)
+After=graphical.target jarvis.service
+Wants=jarvis.service
+
+[Service]
+Type=simple
+# Jalankan sebagai user grafis booth; sesuaikan path dan User.
+User=areybra
+Environment=DISPLAY=:0
+Environment=XAUTHORITY=/home/areybra/.Xauthority
+ExecStart=/bin/bash /home/areybra/AREYBRA/project/Faster-Local-Voice-AI/scripts/start_kiosk.sh http://localhost:8000
+Restart=always
+RestartSec=3
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=graphical.target
