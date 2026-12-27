@@ -7,7 +7,7 @@ Satu perintah instalasi akan menyiapkan:
 - Virtual environment Python (`.venv`) dan dependensi dari `requirements.txt`
 - Ollama (bila belum ada) dan layanan lokalnya
 - Model STT faster-whisper, suara Piper, dan model LLM Ollama
-- Shortcut Desktop untuk menjalankan aplikasi dan mode kiosk
+- Shortcut Desktop untuk run, restart, stop, mode kiosk, dan menu CLI kontrol server/crawler/dashboard
 
 Setelah instalasi selesai, seluruh operasional booth berjalan **offline**.
 
@@ -46,7 +46,7 @@ Yang terjadi saat `./install.sh` dijalankan:
 2. Membuat `.venv` dan memasang dependensi Python.
 3. Memasang Ollama dari installer resmi (jika belum ada) lalu menjalankan layanannya.
 4. Mengunduh model faster-whisper, suara Piper, dan model `gemma3:4b`.
-5. Membuat ikon **J.A.R.V.I.S.** dan **J.A.R.V.I.S. Kiosk** di Desktop serta menu aplikasi.
+5. Membuat ikon **J.A.R.V.I.S.**, **J.A.R.V.I.S. Kiosk**, **J.A.R.V.I.S. Restart**, **J.A.R.V.I.S. Stop**, dan **J.A.R.V.I.S. Menu** di Desktop serta menu aplikasi.
 
 Opsi tambahan:
 
@@ -54,6 +54,7 @@ Opsi tambahan:
 | --- | --- |
 | `./install.sh --autostart` | Menjalankan mode kiosk otomatis saat login ke desktop |
 | `./install.sh --no-shortcuts` | Tidak membuat shortcut Desktop/menu aplikasi |
+| `./install.sh --shortcuts-only` | Hanya membuat ulang shortcut (tanpa memeriksa/mengunduh model) |
 | `./install.sh --skip-ollama-install` | Tidak memasang Ollama otomatis (pasang manual lebih dulu) |
 | `./install.sh --help` | Menampilkan bantuan |
 
@@ -79,7 +80,7 @@ Yang terjadi saat instalasi Windows:
 2. Membuat `.venv` dan memasang dependensi Python.
 3. Memasang Ollama lewat `winget` atau membuka installer resmi (jika belum ada).
 4. Mengunduh model STT, suara Piper, dan model `gemma3:4b`.
-5. Membuat shortcut **JARVIS** dan **JARVIS Kiosk** di Desktop dan Start Menu.
+5. Membuat shortcut **JARVIS**, **JARVIS Kiosk**, **JARVIS Restart**, **JARVIS Stop**, dan **JARVIS Menu** di Desktop dan Start Menu.
 
 Opsi PowerShell:
 
@@ -87,6 +88,7 @@ Opsi PowerShell:
 | --- | --- |
 | `-AutoStart` | Menjalankan mode kiosk otomatis saat login Windows |
 | `-NoShortcuts` | Tidak membuat shortcut Desktop/Start Menu |
+| `-ShortcutsOnly` | Hanya membuat ulang shortcut (tanpa memeriksa/mengunduh model) |
 | `-SkipOllamaInstall` | Hanya unduh model STT/TTS; Ollama dipasang manual |
 
 > Jika `git` belum terpasang, unduh ZIP repositori dari GitHub, ekstrak, lalu jalankan `install.bat` di dalam folder tersebut. Jika `winget` tidak tersedia, installer akan menampilkan tautan unduhan resmi Python/Ollama.
@@ -99,7 +101,9 @@ Opsi PowerShell:
 | --- | --- | --- |
 | Jalankan normal (server + browser) | Klik ikon Desktop **J.A.R.V.I.S.** atau `./start.sh` | Klik shortcut Desktop **JARVIS** atau `start.bat` |
 | Layar penuh / kiosk | Klik **J.A.R.V.I.S. Kiosk** atau `./start.sh --kiosk` | Klik **JARVIS Kiosk** atau `start.bat --kiosk` |
-| Hentikan server | `./stop.sh` | `stop.bat` |
+| Restart server | Klik **J.A.R.V.I.S. Restart** atau `./restart.sh` | Klik **JARVIS Restart** atau `restart.bat` |
+| Hentikan server | Klik **J.A.R.V.I.S. Stop** atau `./stop.sh` | Klik **JARVIS Stop** atau `stop.bat` |
+| Menu CLI kontrol | Klik **J.A.R.V.I.S. Menu** atau `./menu.sh` | Klik **JARVIS Menu** atau `menu.bat` |
 | Log server | `.jarvis/server.log` | `.jarvis\server.err.log` |
 | Cek kesehatan | `curl -s http://127.0.0.1:8000/api/health` | `Invoke-RestMethod http://127.0.0.1:8000/api/health` |
 | Latih ulang/uji cepat | `.venv/bin/python scripts/train_global.py` | `.venv\Scripts\python.exe scripts\train_global.py` |
@@ -124,7 +128,10 @@ Installer membuat:
 
 - `~/Desktop/JARVIS.desktop` — jalankan server + browser biasa
 - `~/Desktop/JARVIS Kiosk.desktop` — jalankan server + browser layar penuh
-- `~/.local/share/applications/jarvis.desktop` dan `jarvis-kiosk.desktop` — muncul di menu aplikasi
+- `~/Desktop/JARVIS Restart.desktop` — restart server
+- `~/Desktop/JARVIS Stop.desktop` — hentikan server
+- `~/Desktop/JARVIS Menu.desktop` — buka menu CLI kontrol server, crawler, dan dashboard di terminal
+- `~/.local/share/applications/jarvis.desktop`, `jarvis-kiosk.desktop`, `jarvis-restart.desktop`, `jarvis-stop.desktop`, dan `jarvis-menu.desktop` — muncul di menu aplikasi
 
 Jika ikon Desktop belum bisa diklik, klik kanan ikon lalu pilih **Allow Launching** (GNOME), atau jalankan `./start.sh` dari terminal.
 
@@ -136,11 +143,31 @@ Installer membuat:
 
 - `Desktop\JARVIS.lnk` — jalankan server + browser biasa
 - `Desktop\JARVIS Kiosk.lnk` — jalankan Edge/Chrome mode kiosk layar penuh
-- `Start Menu\Programs\J.A.R.V.I.S.\JARVIS.lnk` dan `JARVIS Kiosk.lnk`
+- `Desktop\JARVIS Restart.lnk` — restart server
+- `Desktop\JARVIS Stop.lnk` — hentikan server
+- `Desktop\JARVIS Menu.lnk` — buka menu CLI kontrol di Command Prompt
+- `Start Menu\Programs\J.A.R.V.I.S.\JARVIS.lnk`, `JARVIS Kiosk.lnk`, `JARVIS Restart.lnk`, `JARVIS Stop.lnk`, `JARVIS Menu.lnk`
 
 Dengan `powershell -ExecutionPolicy Bypass -File .\install.ps1 -AutoStart`, shortcut kiosk juga dibuat di folder Startup agar terbuka otomatis saat login.
 
-Untuk membuat ulang shortcut tanpa menginstal ulang semua model, jalankan installer kembali atau buat shortcut manual ke `start.bat`.
+Untuk membuat ulang shortcut tanpa menginstal ulang semua model, jalankan `./install.sh --shortcuts-only` (Linux) atau `powershell -ExecutionPolicy Bypass -File .\install.ps1 -ShortcutsOnly` (Windows), atau buat shortcut manual ke `start.bat` / `menu.bat`.
+
+### Menu CLI Crawler & Dashboard
+
+Selain lewat shortcut **JARVIS Menu**, menu dapat dibuka dari terminal dengan `./menu.sh` (Linux) atau `menu.bat` (Windows). Menu interaktif menyediakan kontrol server (Run, Run Kiosk, Restart, Stop, Status) dan submenu **Crawler & dashboard** untuk crawler ilmiah/ensiklopedia (`scripts/scientific_crawler.py`):
+
+| Tindakan | Perintah langsung |
+| --- | --- |
+| Jalankan daemon crawler dengan interval | `./menu.sh crawler run --interval 3600` (menu menerima `30m`, `1h`, `1d`) |
+| Jalankan daemon crawler tanpa `--interval` | `./menu.sh crawler run` — memakai `crawl_interval_hours` di `crawler_sources.json` (bawaan 24 jam) |
+| Jalankan satu siklus lalu keluar | `./menu.sh crawler once` |
+| Restart / stop daemon crawler | `./menu.sh crawler restart` / `./menu.sh crawler stop` |
+| Status crawler | `./menu.sh crawler status` |
+| Buka/start dashboard (`http://localhost:8001`) | `./menu.sh crawler dashboard` (tambahkan `--no-browser` agar tidak membuka browser) |
+| Restart / stop dashboard | `./menu.sh crawler dashboard-restart` / `./menu.sh crawler dashboard-stop` |
+| Status semua layanan | `./menu.sh status` |
+
+Di Windows ganti `./menu.sh` dengan `menu.bat`. Crawler daemon dan dashboard berjalan di latar belakang setelah menu ditutup; hentikan dengan perintah Stop di atas. State dan log ada di folder `.jarvis/` (`crawler.json`, `crawler.log`, `dashboard.json`, `dashboard.log`) dan tidak ikut git. Stop server tetap dapat menghentikan server yang dijalankan manual tanpa `.jarvis/server.pid` karena mencari proses `server.py` di folder proyek.
 
 ---
 
@@ -212,7 +239,7 @@ Menambah pengetahuan umum global (tanpa internet):
 # 2. Bangun ulang indeks
 .venv/bin/python scripts/train_global.py
 # Windows: .venv\Scripts\python.exe scripts\train_global.py
-# 3. Restart server (./stop.sh lalu ./start.sh, atau stop.bat lalu start.bat)
+# 3. Restart server (./restart.sh atau restart.bat)
 ```
 
 Detail format dokumen dan crawler online opsional ada di [`README.md`](README.md) dan [`global_knowledge/README.md`](global_knowledge/README.md).
@@ -235,6 +262,8 @@ Detail format dokumen dan crawler online opsional ada di [`README.md`](README.md
 | Ikon Desktop Linux tidak mau diklik | Desktop belum menandai shortcut tepercaya | Klik kanan ikon → **Allow Launching**, atau jalankan `chmod +x ~/Desktop/JARVIS.desktop` lalu logout/login. |
 | Windows menampilkan peringatan firewall | Server bind ke `0.0.0.0` | Izinkan akses untuk jaringan privat, atau ubah `"host": "127.0.0.1"` di `.config.json` agar hanya lokal. |
 | Server lambat saat jawaban baru | CPU tanpa GPU dan model LLM besar | Pertahankan setelan default `config.json`, tunggu `llm_warmed_up: true`, atau gunakan perangkat dengan GPU. |
+| Shortcut **JARVIS Menu** langsung tertutup | Venv belum ada atau Python error | Jalankan `./menu.sh` / `menu.bat` dari terminal atau periksa pesan error; jalankan ulang installer bila `.venv` rusak. |
+| Dashboard `http://localhost:8001` tidak terbuka | Port 8001 dipakai aplikasi lain atau dashboard belum siap | Cek dengan `./menu.sh crawler status` dan log `.jarvis/dashboard.log`; hentikan aplikasi yang memakai port 8001 lalu restart dashboard. |
 
 ---
 

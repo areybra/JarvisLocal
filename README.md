@@ -1,8 +1,40 @@
-# J.A.R.V.I.S. — Asisten Suara Lokal Booth SMK Nurul Jadid
+<div align="center">
 
-Asisten suara **100% lokal dan offline** berbahasa Indonesia untuk booth **SMK Nurul Jadid** pada **Expo Pendidikan dan Bazar UMKM 2027** dalam rangka **Haul Masyayikh dan Harlah ke-78 Pondok Pesantren Nurul Jadid** (1–4 Januari 2027). Pengunjung menahan tombol **Spasi** (atau menyentuh orb di layar), mengajukan pertanyaan, lalu J.A.R.V.I.S. menjawab dengan suara dan teks di HUD futuristik.
+# J.A.R.V.I.S.
+
+**Asisten suara lokal dan offline untuk booth SMK Nurul Jadid**
+
+Expo Pendidikan dan Bazar UMKM 2027 · Haul Masyayikh dan Harlah ke-78 · 1–4 Januari 2027
+
+[![Offline 100%](https://img.shields.io/badge/offline-100%25-0E7490?style=flat-square&labelColor=0F172A)](#keamanan-dan-privasi)
+[![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-0E7490?style=flat-square&labelColor=0F172A)](#kebutuhan-sistem)
+[![Linux dan Windows](https://img.shields.io/badge/platform-Linux%20%7C%20Windows-0E7490?style=flat-square&labelColor=0F172A)](#kebutuhan-sistem)
+[![Lisensi MIT](https://img.shields.io/badge/lisensi-MIT-0E7490?style=flat-square&labelColor=0F172A)](LICENSE)
+
+`faster-whisper small int8` · `Ollama gemma3:4b` · `Piper id_ID-news_tts-medium` · `FastAPI + WebSocket`
+
+<img src="Docs/Screen1.png" alt="Tampilan HUD J.A.R.V.I.S." width="720">
+
+</div>
+
+J.A.R.V.I.S. melayani pengunjung booth **SMK Nurul Jadid** pada **Expo Pendidikan dan Bazar UMKM 2027** dalam rangka **Haul Masyayikh dan Harlah ke-78 Pondok Pesantren Nurul Jadid** (1–4 Januari 2027). Pengunjung menahan tombol **Spasi** (atau menyentuh orb di layar), mengajukan pertanyaan, lalu J.A.R.V.I.S. menjawab dengan suara dan teks di HUD futuristik.
 
 Seluruh pemrosesan berjalan di komputer booth: **faster-whisper small (int8)** untuk STT, **Ollama** (`gemma3:4b` secara bawaan) untuk LLM, dan **Piper** (`id_ID-news_tts-medium`) untuk TTS. Tidak ada CDN, API cloud, atau koneksi internet yang dibutuhkan saat beroperasi.
+
+## Daftar Isi
+
+| Untuk operator | Untuk pengembang |
+| --- | --- |
+| [Mulai Cepat](#mulai-cepat-instalasi-otomatis) | [Arsitektur](#arsitektur) |
+| [Fitur Utama](#fitur-utama) | [Konfigurasi](#konfigurasi) |
+| [Kebutuhan Sistem](#kebutuhan-sistem) | [Knowledge Base Lokal SMK](#knowledge-base-lokal-smk-knowledgejson) |
+| [Instalasi dan Model Offline](#instalasi-dan-model-offline) | [Melatih Pengetahuan Umum Global](#melatih-pengetahuan-umum-global-global_knowledge) |
+| [Menjalankan](#menjalankan) | [Pembelajaran & Crawler Online](#pembelajaran--crawler-online-opsional) |
+| [Menu CLI & Shortcut Kontrol](#menu-cli--shortcut-kontrol-run-restart-stop-crawler-dashboard) | [Protokol WebSocket](#protokol-websocket-ws) |
+| [Mode Kiosk dan Autostart](#mode-kiosk-dan-autostart) | [Pengujian](#pengujian) |
+| [SOP Operasional Booth](#sop-operasional-booth) | [Kinerja Terukur](#kinerja-terukur) |
+| [Troubleshooting](#troubleshooting) | [Struktur Proyek](#struktur-proyek) |
+| [Keamanan dan Privasi](#keamanan-dan-privasi) | [Lisensi](#lisensi) |
 
 ## Mulai Cepat (Instalasi Otomatis)
 
@@ -14,13 +46,16 @@ git clone https://github.com/areybra/JarvisLocal.git && cd JarvisLocal
 chmod +x install.sh && ./install.sh
 ```
 
-**Windows 10/11 (64-bit)** — klik dua kali `install.bat`, atau dari PowerShell:
+**Windows 10/11 (64-bit):** klik dua kali `install.bat`, atau dari PowerShell:
 ```powershell
 git clone https://github.com/areybra/JarvisLocal.git; cd JarvisLocal
 powershell -ExecutionPolicy Bypass -File .\install.ps1
 ```
 
 Setelah selesai, jalankan lewat ikon Desktop **J.A.R.V.I.S.** (atau `./start.sh` di Linux / `start.bat` di Windows). Opsi lengkap, instalasi manual, dan troubleshooting: [`INSTALL.md`](INSTALL.md).
+
+> [!TIP]
+> Kontrol server, crawler daemon, dan dashboard tersedia lewat `./menu.sh` (Linux) atau `menu.bat` (Windows). Lihat bagian [Menu CLI & Shortcut Kontrol](#menu-cli--shortcut-kontrol-run-restart-stop-crawler-dashboard).
 
 ## Fitur Utama
 
@@ -75,7 +110,7 @@ Berkas `client.py` lama (klien JACK) disimpan sebagai arsip dan **tidak dipakai 
 powershell -ExecutionPolicy Bypass -File .\install.ps1
 ```
 
-Installer otomatis membuat `.venv`, memasang dependensi, memasang/menjalankan Ollama bila memungkinkan, mengunduh ketiga model, dan membuat shortcut Desktop. Opsi lengkap serta langkah manual ada di [`INSTALL.md`](INSTALL.md).
+Installer otomatis membuat `.venv`, memasang dependensi, memasang/menjalankan Ollama bila memungkinkan, mengunduh ketiga model, dan membuat shortcut Desktop (**JARVIS**, **JARVIS Kiosk**, **JARVIS Restart**, **JARVIS Stop**, **JARVIS Menu**). Opsi lengkap serta langkah manual ada di [`INSTALL.md`](INSTALL.md).
 
 ### Cara manual
 
@@ -131,7 +166,57 @@ ollama serve   # hanya jika belum berjalan sebagai service
 .venv/bin/python server.py --port 8080
 ```
 
-Hentikan server latar belakang dengan `./stop.sh` (Linux) atau `stop.bat` (Windows). Log server latar belakang ada di `.jarvis/server.log` (Linux) dan `.jarvis\server.err.log` (Windows).
+Hentikan server latar belakang dengan `./stop.sh` (Linux) atau `stop.bat` (Windows), atau restart dengan `./restart.sh` / `restart.bat`. Log server latar belakang ada di `.jarvis/server.log` (Linux) dan `.jarvis\server.err.log` (Windows).
+
+### Menu CLI & Shortcut Kontrol (Run, Restart, Stop, Crawler, Dashboard)
+
+Installer membuat shortcut **JARVIS** (run), **JARVIS Kiosk**, **JARVIS Restart**, **JARVIS Stop**, dan **JARVIS Menu** di Desktop Linux (`JARVIS*.desktop`) serta Desktop/Start Menu Windows (`JARVIS*.lnk`). Semua shortcut menjalankan skrip kontrol yang sama dengan perintah berikut:
+
+| Tindakan | Linux | Windows |
+| --- | --- | --- |
+| Menu interaktif | `./menu.sh` | `menu.bat` |
+| Jalankan server + browser | `./start.sh` | `start.bat` |
+| Restart server | `./restart.sh` | `restart.bat` |
+| Hentikan server | `./stop.sh` | `stop.bat` |
+| Status semua layanan | `./menu.sh status` | `menu.bat status` |
+
+Menu interaktif `./menu.sh` / `menu.bat` berisi:
+
+1. **J.A.R.V.I.S. server** — Run, Run Kiosk, Restart, Stop, Status.
+2. **Crawler & dashboard** — Run daemon crawler dengan interval, Run daemon tanpa `--interval` (memakai setelan `crawler_sources.json`), Run sekali (`--once`), buka Dashboard, Restart/Stop crawler daemon, Restart/Stop dashboard, dan Status.
+3. **Status semua layanan** — server, crawler daemon, dan dashboard sekaligus.
+
+Perintah langsung tanpa menu (cocok untuk skrip/terminal):
+
+```bash
+# Server
+./menu.sh server run            # atau: ./start.sh
+./menu.sh server run --kiosk    # atau: ./start.sh --kiosk
+./menu.sh server restart        # atau: ./restart.sh
+./menu.sh server stop           # atau: ./stop.sh
+./menu.sh server status
+
+# Crawler ilmiah/ensiklopedia daemon (berjalan di latar belakang)
+./menu.sh crawler run                    # pakai crawl_interval_hours dari crawler_sources.json
+./menu.sh crawler run --interval 3600    # interval kustom dalam detik
+./menu.sh crawler once                   # satu siklus lalu keluar
+./menu.sh crawler restart
+./menu.sh crawler stop
+./menu.sh crawler status
+
+# Dashboard crawler (http://localhost:8001)
+./menu.sh crawler dashboard              # start bila belum, lalu buka browser
+./menu.sh crawler dashboard --no-browser
+./menu.sh crawler dashboard-restart
+./menu.sh crawler dashboard-stop
+```
+
+Di Windows, ganti `./menu.sh` dengan `menu.bat` (atau jalankan `.venv\Scripts\python.exe scripts\jarvis_cli.py ...`).
+
+- **Dengan interval**: `crawler run --interval 3600` (menu juga menerima `30m`, `1h`, `1d`) — daemon mengulang siklus tiap interval tersebut.
+- **Tanpa `--interval`**: `crawler run` tetap berupa daemon dan memakai `settings.crawl_interval_hours` di `crawler_sources.json` (bawaan 24 jam). Bila ingin satu siklus saja, pilih **Run crawler sekali (`--once`)**.
+- State dan log layanan latar belakang disimpan di `.jarvis/` (di-gitignore): `server.pid`, `server.log`, `crawler.json`, `crawler.log`, `dashboard.json`, `dashboard.log`. Server, crawler daemon, dan dashboard tetap berjalan setelah menu ditutup; hentikan lewat menu atau `stop`/`dashboard-stop`.
+- Stop server mencari proses `server.py` milik folder proyek ini, jadi tetap bekerja meski server dijalankan manual tanpa `.jarvis/server.pid`.
 
 Buka `http://localhost:8000` di browser, izinkan akses mikrofon, lalu tekan **F11** untuk layar penuh (atau gunakan `scripts/start_kiosk.sh`).
 
@@ -304,7 +389,7 @@ Di luar operasional booth offline, tersedia dua alat pengumpul pengetahuan yang 
 .venv/bin/python scripts/train_global.py
 ```
 
-Konfigurasi sumber ada di `learning_sources.json` (learner) dan `crawler_sources.json` (crawler ilmiah). Saat booth beroperasi 100% offline, jangan jalankan kedua daemon ini. Contoh unit systemd learner tersedia di `scripts/jarvis-learner.service`.
+Konfigurasi sumber ada di `learning_sources.json` (learner) dan `crawler_sources.json` (crawler ilmiah). Untuk mengelola crawler ilmiah dan dashboard-nya sebagai daemon latar belakang (Run dengan/tanpa interval, sekali jalan, dashboard, restart, stop), gunakan `./menu.sh` → **Crawler & dashboard** atau perintah `./menu.sh crawler ...` seperti dijelaskan pada bagian [Menu CLI & Shortcut Kontrol](#menu-cli--shortcut-kontrol-run-restart-stop-crawler-dashboard). Saat booth beroperasi 100% offline, jangan jalankan kedua daemon ini. Contoh unit systemd learner tersedia di `scripts/jarvis-learner.service`.
 
 ## Protokol WebSocket (`/ws`)
 
@@ -524,8 +609,8 @@ Pastikan service Ollama aktif lebih dulu (`systemctl status ollama` atau `ollama
 │   └── examples/             # Contoh format (tidak otomatis dimuat)
 ├── install.sh                # Installer otomatis Linux
 ├── install.bat / install.ps1 # Installer otomatis Windows (PowerShell)
-├── start.sh / stop.sh        # Shortcut server Linux (latarbelakang + browser)
-├── start.bat / stop.bat      # Shortcut server Windows
+├── start.sh / restart.sh / stop.sh / menu.sh   # Shortcut Linux: run, restart, stop, menu CLI
+├── start.bat / restart.bat / stop.bat / menu.bat # Shortcut Windows
 ├── INSTALL.md                # Panduan instalasi ringkas Linux & Windows
 ├── learning_sources.json     # Sumber learner online (opsional)
 ├── crawler_sources.json      # Sumber crawler ilmiah (opsional)
@@ -539,7 +624,9 @@ Pastikan service Ollama aktif lebih dulu (`systemctl status ollama` atau `ollama
 │   ├── setup_models.py       # Unduh model STT, TTS, LLM (lintas platform)
 │   ├── setup_models.sh       # Pembungkus Linux untuk setup_models.py
 │   ├── run_jarvis.sh / .ps1  # Jalankan server + browser/kiosk
+│   ├── restart_jarvis.sh / .ps1 # Restart server
 │   ├── stop_jarvis.sh / .ps1 # Hentikan server latar belakang
+│   ├── jarvis_cli.py         # Menu CLI server, crawler daemon, dan dashboard
 │   ├── train_global.py       # Latih/bangun indeks pengetahuan umum global
 │   ├── continuous_learn.py   # Learner online SMK + berita global
 │   ├── scientific_crawler.py # Crawler ilmiah/ensiklopedia (opsional)
@@ -554,6 +641,7 @@ Pastikan service Ollama aktif lebih dulu (`systemctl status ollama` atau `ollama
 │   ├── test_global.py
 │   ├── test_cache.py
 │   ├── test_learner.py
+│   ├── test_jarvis_cli.py
 │   └── test_server.py
 ├── models/                   # (gitignored) faster-whisper-small
 ├── voices/                   # (gitignored) Piper id_ID-news_tts-medium

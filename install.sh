@@ -8,6 +8,7 @@ BASE_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$BASE_DIR"
 
 NO_SHORTCUTS=0
+SHORTCUTS_ONLY=0
 AUTOSTART=0
 SKIP_OLLAMA_INSTALL=0
 VENV_PY="$BASE_DIR/.venv/bin/python"
@@ -36,6 +37,7 @@ Penggunaan:
 Opsi:
   -y, --yes                 Tidak menampilkan konfirmasi tambahan
       --no-shortcuts        Jangan buat ikon shortcut di Desktop / menu aplikasi
+      --shortcuts-only      Hanya buat ulang shortcut, tanpa instal ulang model
       --autostart           Jalankan mode kiosk otomatis saat login (Linux desktop)
       --skip-ollama-install Jangan pasang Ollama otomatis; pasang manual lebih dulu
   -h, --help                Tampilkan bantuan ini
@@ -45,7 +47,8 @@ Yang dilakukan skrip:
   2. Memasang dependensi dari requirements.txt
   3. Memasang Ollama dan menjalankan layanannya (jika belum ada)
   4. Mengunduh model STT faster-whisper, suara Piper, dan model Ollama
-  5. Membuat shortcut Desktop "JARVIS" dan "JARVIS Kiosk"
+  5. Membuat shortcut Desktop "JARVIS", "JARVIS Kiosk", "JARVIS Restart",
+     "JARVIS Stop", dan "JARVIS Menu"
 EOF
 }
 
@@ -58,6 +61,7 @@ for arg in "$@"; do
   case "$arg" in
     -y|--yes) ;;
     --no-shortcuts) NO_SHORTCUTS=1 ;;
+    --shortcuts-only) SHORTCUTS_ONLY=1 ;;
     --autostart) AUTOSTART=1 ;;
     --skip-ollama-install) SKIP_OLLAMA_INSTALL=1 ;;
     -h|--help) usage; exit 0 ;;
@@ -258,17 +262,20 @@ setup_models() {
 create_desktop_file() {
   local dest="$1"
   local name="$2"
-  local extra_args="$3"
+  local exec_line="$3"
+  local terminal="${4:-false}"
+  local comment="${5:-Asisten suara lokal J.A.R.V.I.S. SMK Nurul Jadid}"
   mkdir -p "$(dirname "$dest")"
   cat > "$dest" <<EOF
 [Desktop Entry]
 Type=Application
 Version=1.0
 Name=$name
-Comment=Asisten suara lokal J.A.R.V.I.S. SMK Nurul Jadid
-Exec=bash "$BASE_DIR/scripts/run_jarvis.sh"$extra_args
+Comment=$comment
+Path=$BASE_DIR
+Exec=$exec_line
 Icon=$BASE_DIR/static/favicon.svg
-Terminal=false
+Terminal=$terminal
 Categories=Utility;AudioVideo;
 StartupNotify=true
 EOF
@@ -288,12 +295,24 @@ create_shortcuts() {
   fi
   [ -n "$desktop_dir" ] || desktop_dir="$HOME/Desktop"
 
+  local run_exec="bash \"$BASE_DIR/scripts/run_jarvis.sh\""
+  local kiosk_exec="bash \"$BASE_DIR/scripts/run_jarvis.sh\" --kiosk"
+  local restart_exec="bash \"$BASE_DIR/scripts/restart_jarvis.sh\""
+  local stop_exec="bash \"$BASE_DIR/scripts/stop_jarvis.sh\""
+  local menu_exec="bash \"$BASE_DIR/menu.sh\""
+
   local apps_dir="${XDG_DATA_HOME:-$HOME/.local/share}/applications"
-  create_desktop_file "$apps_dir/jarvis.desktop" "J.A.R.V.I.S." ""
-  create_desktop_file "$apps_dir/jarvis-kiosk.desktop" "J.A.R.V.I.S. Kiosk" " --kiosk"
+  create_desktop_file "$apps_dir/jarvis.desktop" "J.A.R.V.I.S." "$run_exec"
+  create_desktop_file "$apps_dir/jarvis-kiosk.desktop" "J.A.R.V.I.S. Kiosk" "$kiosk_exec"
+  create_desktop_file "$apps_dir/jarvis-restart.desktop" "J.A.R.V.I.S. Restart" "$restart_exec"
+  create_desktop_file "$apps_dir/jarvis-stop.desktop" "J.A.R.V.I.S. Stop" "$stop_exec"
+  create_desktop_file "$apps_dir/jarvis-menu.desktop" "J.A.R.V.I.S. Menu" "$menu_exec" "true" "Menu CLI kontrol server, crawler, dan dashboard J.A.R.V.I.S."
   if [ -d "$desktop_dir" ] || mkdir -p "$desktop_dir" 2>/dev/null; then
-    create_desktop_file "$desktop_dir/JARVIS.desktop" "J.A.R.V.I.S." ""
-    create_desktop_file "$desktop_dir/JARVIS Kiosk.desktop" "J.A.R.V.I.S. Kiosk" " --kiosk"
+    create_desktop_file "$desktop_dir/JARVIS.desktop" "J.A.R.V.I.S." "$run_exec"
+    create_desktop_file "$desktop_dir/JARVIS Kiosk.desktop" "J.A.R.V.I.S. Kiosk" "$kiosk_exec"
+    create_desktop_file "$desktop_dir/JARVIS Restart.desktop" "J.A.R.V.I.S. Restart" "$restart_exec"
+    create_desktop_file "$desktop_dir/JARVIS Stop.desktop" "J.A.R.V.I.S. Stop" "$stop_exec"
+    create_desktop_file "$desktop_dir/JARVIS Menu.desktop" "J.A.R.V.I.S. Menu" "$menu_exec" "true" "Menu CLI kontrol server, crawler, dan dashboard J.A.R.V.I.S."
     ok "Shortcut Desktop dibuat di: $desktop_dir"
   else
     warn "Folder Desktop tidak dapat dibuat; shortcut tersedia di menu aplikasi."
@@ -306,10 +325,15 @@ create_shortcuts() {
 
   if [ "$AUTOSTART" = "1" ]; then
     local autostart_dir="${XDG_CONFIG_HOME:-$HOME/.config}/autostart"
-    create_desktop_file "$autostart_dir/jarvis-kiosk.desktop" "J.A.R.V.I.S. Kiosk" " --kiosk"
+    create_desktop_file "$autostart_dir/jarvis-kiosk.desktop" "J.A.R.V.I.S. Kiosk" "$kiosk_exec"
     ok "Autostart login aktif (mode kiosk): $autostart_dir/jarvis-kiosk.desktop"
   fi
 }
+
+if [ "$SHORTCUTS_ONLY" = "1" ]; then
+  create_shortcuts
+  exit 0
+fi
 
 prepare_environment
 MODELS_OK=1
@@ -337,9 +361,11 @@ fi
 cat <<EOF
 
 Cara menjalankan:
-  - Klik ikon Desktop "J.A.R.V.I.S." atau jalankan: ./start.sh
+  - Klik ikon Desktop "JARVIS" atau jalankan: ./start.sh
   - Mode layar penuh: ./start.sh --kiosk
+  - Restart server: ./restart.sh
   - Hentikan server: ./stop.sh
+  - Menu kontrol (server, crawler, dashboard): ./menu.sh
   - Kesehatan server: curl -s http://127.0.0.1:8000/api/health
   - Log server: $BASE_DIR/.jarvis/server.log
 

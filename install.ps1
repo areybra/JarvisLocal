@@ -1,5 +1,6 @@
 param(
     [switch]$NoShortcuts,
+    [switch]$ShortcutsOnly,
     [switch]$AutoStart,
     [switch]$SkipOllamaInstall
 )
@@ -114,6 +115,7 @@ function New-JarvisShortcut {
     param(
         [string]$Folder,
         [string]$FileName,
+        [string]$ScriptName = "run_jarvis.ps1",
         [string]$ScriptArgs = ""
     )
     if (-not (Test-Path -LiteralPath $Folder)) {
@@ -123,11 +125,82 @@ function New-JarvisShortcut {
     $shortcut = $shell.CreateShortcut((Join-Path $Folder $FileName))
     $powershell = Join-Path $env:SystemRoot "System32\WindowsPowerShell\v1.0\powershell.exe"
     $shortcut.TargetPath = $powershell
-    $shortcut.Arguments = "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$Root\scripts\run_jarvis.ps1`" $ScriptArgs"
+    $shortcut.Arguments = "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$Root\scripts\$ScriptName`" $ScriptArgs"
     $shortcut.WorkingDirectory = $Root
     $shortcut.IconLocation = (Join-Path $env:SystemRoot "System32\imageres.dll,109")
     $shortcut.Description = "J.A.R.V.I.S. - Asisten suara lokal SMK Nurul Jadid"
     $shortcut.Save()
+}
+
+function New-JarvisMenuShortcut {
+    param(
+        [string]$Folder,
+        [string]$FileName
+    )
+    if (-not (Test-Path -LiteralPath $Folder)) {
+        New-Item -ItemType Directory -Path $Folder -Force | Out-Null
+    }
+    $shell = New-Object -ComObject WScript.Shell
+    $shortcut = $shell.CreateShortcut((Join-Path $Folder $FileName))
+    $cmd = $env:ComSpec
+    if (-not $cmd) { $cmd = Join-Path $env:SystemRoot "System32\cmd.exe" }
+    $shortcut.TargetPath = $cmd
+    $shortcut.Arguments = "/k `"$Root\menu.bat`""
+    $shortcut.WorkingDirectory = $Root
+    $shortcut.IconLocation = (Join-Path $env:SystemRoot "System32\imageres.dll,109")
+    $shortcut.Description = "Menu CLI J.A.R.V.I.S. (server, crawler, dashboard)"
+    $shortcut.Save()
+}
+
+function Install-JarvisShortcuts {
+    Write-Step "Membuat shortcut aplikasi ..."
+    $desktop = [Environment]::GetFolderPath("Desktop")
+    if (-not $desktop) { $desktop = Join-Path $env:USERPROFILE "Desktop" }
+    $programs = [Environment]::GetFolderPath("Programs")
+    $startMenuFolder = $null
+    if ($programs) {
+        $startMenuFolder = Join-Path $programs "J.A.R.V.I.S."
+    }
+
+    try {
+        New-JarvisShortcut -Folder $desktop -FileName "JARVIS.lnk"
+        New-JarvisShortcut -Folder $desktop -FileName "JARVIS Kiosk.lnk" -ScriptArgs "-Kiosk"
+        New-JarvisShortcut -Folder $desktop -FileName "JARVIS Restart.lnk" -ScriptName "restart_jarvis.ps1"
+        New-JarvisShortcut -Folder $desktop -FileName "JARVIS Stop.lnk" -ScriptName "stop_jarvis.ps1"
+        New-JarvisMenuShortcut -Folder $desktop -FileName "JARVIS Menu.lnk"
+        Write-Ok "Shortcut Desktop dibuat: JARVIS, JARVIS Kiosk, JARVIS Restart, JARVIS Stop, dan JARVIS Menu"
+    } catch {
+        Write-Warn "Gagal membuat shortcut Desktop: $($_.Exception.Message)"
+    }
+    if ($startMenuFolder) {
+        try {
+            New-JarvisShortcut -Folder $startMenuFolder -FileName "JARVIS.lnk"
+            New-JarvisShortcut -Folder $startMenuFolder -FileName "JARVIS Kiosk.lnk" -ScriptArgs "-Kiosk"
+            New-JarvisShortcut -Folder $startMenuFolder -FileName "JARVIS Restart.lnk" -ScriptName "restart_jarvis.ps1"
+            New-JarvisShortcut -Folder $startMenuFolder -FileName "JARVIS Stop.lnk" -ScriptName "stop_jarvis.ps1"
+            New-JarvisMenuShortcut -Folder $startMenuFolder -FileName "JARVIS Menu.lnk"
+            Write-Ok "Shortcut Start Menu dibuat di: $startMenuFolder"
+        } catch {
+            Write-Warn "Gagal membuat shortcut Start Menu: $($_.Exception.Message)"
+        }
+    }
+    if ($AutoStart) {
+        $startup = [Environment]::GetFolderPath("Startup")
+        if (-not $startup) {
+            $startup = Join-Path $env:APPDATA "Microsoft\Windows\Start Menu\Programs\Startup"
+        }
+        try {
+            New-JarvisShortcut -Folder $startup -FileName "JARVIS Kiosk.lnk" -ScriptArgs "-Kiosk"
+            Write-Ok "Autostart login aktif (mode kiosk)."
+        } catch {
+            Write-Warn "Gagal membuat shortcut autostart: $($_.Exception.Message)"
+        }
+    }
+}
+
+if ($ShortcutsOnly) {
+    Install-JarvisShortcuts
+    exit 0
 }
 
 Write-Host "============================================================" -ForegroundColor Cyan
@@ -265,43 +338,7 @@ if ($modelsOk) {
 
 # 5. Shortcut Desktop / Start Menu
 if (-not $NoShortcuts) {
-    Write-Step "Membuat shortcut aplikasi ..."
-    $desktop = [Environment]::GetFolderPath("Desktop")
-    if (-not $desktop) { $desktop = Join-Path $env:USERPROFILE "Desktop" }
-    $programs = [Environment]::GetFolderPath("Programs")
-    $startMenuFolder = $null
-    if ($programs) {
-        $startMenuFolder = Join-Path $programs "J.A.R.V.I.S."
-    }
-
-    try {
-        New-JarvisShortcut -Folder $desktop -FileName "JARVIS.lnk"
-        New-JarvisShortcut -Folder $desktop -FileName "JARVIS Kiosk.lnk" -ScriptArgs "-Kiosk"
-        Write-Ok "Shortcut Desktop dibuat: JARVIS dan JARVIS Kiosk"
-    } catch {
-        Write-Warn "Gagal membuat shortcut Desktop: $($_.Exception.Message)"
-    }
-    if ($startMenuFolder) {
-        try {
-            New-JarvisShortcut -Folder $startMenuFolder -FileName "JARVIS.lnk"
-            New-JarvisShortcut -Folder $startMenuFolder -FileName "JARVIS Kiosk.lnk" -ScriptArgs "-Kiosk"
-            Write-Ok "Shortcut Start Menu dibuat di: $startMenuFolder"
-        } catch {
-            Write-Warn "Gagal membuat shortcut Start Menu: $($_.Exception.Message)"
-        }
-    }
-    if ($AutoStart) {
-        $startup = [Environment]::GetFolderPath("Startup")
-        if (-not $startup) {
-            $startup = Join-Path $env:APPDATA "Microsoft\Windows\Start Menu\Programs\Startup"
-        }
-        try {
-            New-JarvisShortcut -Folder $startup -FileName "JARVIS Kiosk.lnk" -ScriptArgs "-Kiosk"
-            Write-Ok "Autostart login aktif (mode kiosk)."
-        } catch {
-            Write-Warn "Gagal membuat shortcut autostart: $($_.Exception.Message)"
-        }
-    }
+    Install-JarvisShortcuts
 }
 
 Write-Host ""
@@ -314,7 +351,9 @@ Write-Host ""
 Write-Host "Cara menjalankan:" -ForegroundColor Cyan
 Write-Host "  - Klik ikon Desktop 'JARVIS' atau jalankan: start.bat"
 Write-Host "  - Mode layar penuh: start.bat --kiosk"
+Write-Host "  - Restart server: restart.bat"
 Write-Host "  - Hentikan server: stop.bat"
+Write-Host "  - Menu kontrol (server, crawler, dashboard): menu.bat"
 Write-Host "  - Cek kesehatan: Invoke-RestMethod http://127.0.0.1:8000/api/health"
 Write-Host "  - Log server: $Root\.jarvis\server.err.log"
 Write-Host ""

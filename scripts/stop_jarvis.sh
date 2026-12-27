@@ -1,13 +1,21 @@
 #!/usr/bin/env bash
-# Hentikan server J.A.R.V.I.S. yang dijalankan lewat scripts/run_jarvis.sh.
+# Hentikan server J.A.R.V.I.S. (termasuk yang tidak dicatat di .jarvis/server.pid).
 
 set -euo pipefail
 
 BASE_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+PY="$BASE_DIR/.venv/bin/python"
+CLI="$BASE_DIR/scripts/jarvis_cli.py"
+
+if [ -x "$PY" ] && [ -f "$CLI" ]; then
+  exec "$PY" "$CLI" server stop
+fi
+
+# Cadangan bila virtual environment belum tersedia: hentikan lewat PID file lama.
 PID_FILE="$BASE_DIR/.jarvis/server.pid"
 
 if [ ! -f "$PID_FILE" ]; then
-  echo "PID file tidak ditemukan; server mungkin tidak dijalankan lewat start.sh."
+  echo "Server J.A.R.V.I.S. tidak sedang berjalan."
   exit 0
 fi
 
