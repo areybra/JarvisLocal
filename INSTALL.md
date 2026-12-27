@@ -21,7 +21,7 @@ Setelah instalasi selesai, seluruh operasional booth berjalan **offline**.
 | Python | **3.11 atau lebih baru**, 64-bit (disarankan **3.12**) |
 | Memori (RAM) | Minimal 8 GB, disarankan 12 GB |
 | Ruang disk | Sekitar 5 GB kosong untuk model dan dependensi |
-| Perangkat | Speaker dan mikrofon |
+| Perangkat | Speaker dan mikrofon; webcam (opsional untuk latar kamera penuh dan kontrol tangan) |
 | Internet | Hanya saat instalasi pertama (unduh dependensi, model, dan Ollama) |
 | Windows | PowerShell (bawaan Windows) dan `winget` (disarankan agar pemasangan otomatis berjalan mulus) |
 
@@ -116,7 +116,7 @@ Setelah `start.sh` / `start.bat` dijalankan, tunggu beberapa detik sampai server
 - `llm_warmed_up: true` (model LLM sudah dimuat ke RAM)
 - `global_knowledge_entries` menunjukkan jumlah pengetahuan umum global yang dimuat
 
-Jika ingin membuka browser secara manual, kunjungi `http://localhost:8000` lalu izinkan akses mikrofon.
+Jika ingin membuka browser secara manual, kunjungi `http://localhost:8000` lalu izinkan akses mikrofon dan kamera. Kamera dipakai untuk latar layar penuh serta kontrol tangan JARVIS (termasuk kepalkan tangan untuk bicara); bila izin kamera ditolak, HUD tetap berjalan dengan latar gelap dan kontrol mouse/sentuh. Library kontrol tangan sudah tersimpan offline di `static/vendor/`.
 
 ---
 
@@ -259,6 +259,8 @@ Detail format dokumen dan crawler online opsional ada di [`README.md`](README.md
 | Model Ollama belum ada | Pull gagal / terputus | `ollama pull gemma3:4b`, lalu cek `ollama list`. |
 | Port 8000 sudah dipakai | Ada aplikasi lain di port 8000 | Buat `.config.json` berisi `{"port": 8080}`, lalu jalankan ulang lewat `./start.sh` / `start.bat`. |
 | Browser tidak meminta mikrofon | Izin mikrofon ditolak / origin bukan localhost | Buka `http://localhost:8000` (bukan IP LAN). Windows: **Settings → Privacy & security → Microphone** lalu izinkan aplikasi desktop/browser. |
+| Kamera tidak tampil / kontrol tangan nonaktif | Izin kamera ditolak, webcam dipakai aplikasi lain, atau origin bukan localhost | Izinkan kamera di browser (ikon kamera di address bar), tutup aplikasi lain yang memakai webcam, lalu klik tombol **KAMERA OFF** di kanan atas HUD. Tanpa kamera, JARVIS tetap bisa dikontrol dengan mouse/sentuh (seret `✥`, Shift+seret, scroll) dan PTT Spasi/area PTT. Pastikan `static/vendor/` ada agar pelacak tangan termuat. |
+| STT sering salah mendengar / kalimat terpotong | Main thread berat (hand tracking, crawler, animasi) membuat `ScriptProcessorNode` mengulang/menghilangkan blok audio; gestur kepalan juga dapat terputus oleh satu frame jitter | Versi ini merekam lewat `AudioWorklet` (`static/mic-worklet.js`) dan memberi konfirmasi 2 frame pada gestur kepalan; pastikan file itu ikut tersaji (bukan cache lama), hentikan crawler berat saat booth beroperasi, lalu muat ulang HUD dengan Ctrl+F5. |
 | Ikon Desktop Linux tidak mau diklik | Desktop belum menandai shortcut tepercaya | Klik kanan ikon → **Allow Launching**, atau jalankan `chmod +x ~/Desktop/JARVIS.desktop` lalu logout/login. |
 | Windows menampilkan peringatan firewall | Server bind ke `0.0.0.0` | Izinkan akses untuk jaringan privat, atau ubah `"host": "127.0.0.1"` di `.config.json` agar hanya lokal. |
 | Server lambat saat jawaban baru | CPU tanpa GPU dan model LLM besar | Pertahankan setelan default `config.json`, tunggu `llm_warmed_up: true`, atau gunakan perangkat dengan GPU. |

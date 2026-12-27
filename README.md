@@ -31,10 +31,11 @@ Seluruh pemrosesan berjalan di komputer booth: **faster-whisper small (int8)** u
 | [Instalasi dan Model Offline](#instalasi-dan-model-offline) | [Melatih Pengetahuan Umum Global](#melatih-pengetahuan-umum-global-global_knowledge) |
 | [Menjalankan](#menjalankan) | [Pembelajaran & Crawler Online](#pembelajaran--crawler-online-opsional) |
 | [Menu CLI & Shortcut Kontrol](#menu-cli--shortcut-kontrol-run-restart-stop-crawler-dashboard) | [Protokol WebSocket](#protokol-websocket-ws) |
-| [Mode Kiosk dan Autostart](#mode-kiosk-dan-autostart) | [Pengujian](#pengujian) |
-| [SOP Operasional Booth](#sop-operasional-booth) | [Kinerja Terukur](#kinerja-terukur) |
-| [Troubleshooting](#troubleshooting) | [Struktur Proyek](#struktur-proyek) |
-| [Keamanan dan Privasi](#keamanan-dan-privasi) | [Lisensi](#lisensi) |
+| [Kamera dan Kontrol Tangan](#kamera-dan-kontrol-tangan) | [Mode Kiosk dan Autostart](#mode-kiosk-dan-autostart) |
+| [SOP Operasional Booth](#sop-operasional-booth) | [Pengujian](#pengujian) |
+| [Troubleshooting](#troubleshooting) | [Kinerja Terukur](#kinerja-terukur) |
+| [Keamanan dan Privasi](#keamanan-dan-privasi) | [Struktur Proyek](#struktur-proyek) |
+| [Lisensi](#lisensi) | |
 
 ## Mulai Cepat (Instalasi Otomatis)
 
@@ -60,15 +61,16 @@ Setelah selesai, jalankan lewat ikon Desktop **J.A.R.V.I.S.** (atau `./start.sh`
 ## Fitur Utama
 
 - **HUD Web layar penuh** (`static/`) dengan Canvas Core Orb reaktif audio dan latar `#050811` + aksen neon cyan `#00F0FF`.
+- **Kamera layar penuh + kontrol tangan**: feed webcam tampil penuh di belakang HUD (tombol **KAMERA ON/OFF** di kanan atas; bila kamera tidak tersedia, HUD kembali ke latar gelap). MediaPipe HandLandmarker offline melacak hingga dua tangan: cubit untuk memilih/menggeser, dua tangan untuk zoom, dan **kepalkan tangan untuk bicara** (tahan kepalan untuk merekam, buka tangan untuk mengirim).
 - **Empat status visual**: `IDLE` (siaga), `LISTENING` (mendengarkan), `THINKING` (menganalisis), `SPEAKING` (menjawab dengan orb biru/oranye dan subtitle tersinkron).
-- **Push-to-talk**: tahan tombol Spasi, tahan/jentikkan orb di layar sentuh, atau tombol USB eksternal yang dipetakan ke tombol Spasi. Lepas untuk mengirim.
+- **Push-to-talk**: tahan tombol Spasi, kepalkan tangan di depan kamera, tahan/jentikkan orb di layar sentuh, atau tombol USB eksternal yang dipetakan ke tombol Spasi. Lepas untuk mengirim.
 - **Subtitle tersinkron dengan suara** di bagian bawah layar: pertanyaan pengunjung dan jawaban yang ditampilkan per kalimat tepat saat audio kalimat tersebut mulai diputar (tidak lagi teks mendahului suara).
 - **Knowledge base lokal SMK** di `knowledge.json`: profil, enam program keahlian, kompetensi, prospek karier, laboratorium, ekstrakurikuler, prestasi, mitra industri, guru/staf, FAQ, alumni, serta info Expo/Haul/Harlah ke-78. Prompt hanya menyisipkan potongan yang relevan (`kb_max_chars`).
 - **Pengetahuan umum global terpisah** di `global_knowledge/`: sumber `.txt/.md/.json/.jsonl/.csv` dilatih/diindeks dengan `scripts/train_global.py` menjadi `global_knowledge/global_knowledge.json`. Data global tidak tercampur dengan profil SMK dan disisipkan sebagai blok konteks tersendiri hanya saat relevan (`global_kb_max_chars`).
 - **Pipeline streaming tersinkron**: token LLM dipecah per kalimat; sintesis Piper dipipeline agar token kalimat berikutnya tetap mengalir, lalu teks tiap kalimat (`assistant_delta` dengan `sync_audio: true`) dikirim berpasangan dengan PCM-nya. Klien menampilkan teks saat audio kalimat itu mulai diputar lewat Web Audio, sehingga teks dan suara muncul bersamaan.
 - **Jalur cepat FAQ & cache jawaban**: semua FAQ di `knowledge.json` dipra-sintesis Piper di latar belakang saat startup; pertanyaan FAQ yang cocok diputar ulang langsung tanpa Ollama/Piper, dan jawaban LLM untuk pertanyaan berulang disimpan di cache LRU/TTL di memori. Pada mesin uji, pertanyaan FAQ/berulang merespons dalam ±2,8–3,1 dtk dari `ptt_stop` sampai audio pertama/final (terutama waktu STT).
-- **Tahan gangguan**: audio mikrofon 16 kHz mono PCM16, batas 30 detik, gerbang RMS/energi, fallback sopan saat STT kosong, timeout `playback_done`, pemulihan F5 cepat ke `IDLE`.
-- **Tanpa dependensi CDN**: font memakai font sistem/monospace, ikon berupa SVG lokal, audio memakai Web Audio API bawaan browser.
+- **Tahan gangguan**: audio mikrofon 16 kHz mono PCM16 direkam lewat `AudioWorklet` di audio thread (fallback `ScriptProcessorNode`) agar tidak terpotong saat hand tracking sibuk di main thread, batas 30 detik, gerbang RMS/energi, fallback sopan saat STT kosong, timeout `playback_done`, pemulihan F5 cepat ke `IDLE`.
+- **Tanpa dependensi CDN**: font memakai font sistem/monospace, ikon berupa SVG lokal, audio memakai Web Audio API bawaan browser. Library kamera/tangan disimpan lokal di `static/vendor/` sehingga tetap berjalan 100% offline.
 
 ## Arsitektur
 
@@ -391,6 +393,25 @@ Di luar operasional booth offline, tersedia dua alat pengumpul pengetahuan yang 
 
 Konfigurasi sumber ada di `learning_sources.json` (learner) dan `crawler_sources.json` (crawler ilmiah). Untuk mengelola crawler ilmiah dan dashboard-nya sebagai daemon latar belakang (Run dengan/tanpa interval, sekali jalan, dashboard, restart, stop), gunakan `./menu.sh` → **Crawler & dashboard** atau perintah `./menu.sh crawler ...` seperti dijelaskan pada bagian [Menu CLI & Shortcut Kontrol](#menu-cli--shortcut-kontrol-run-restart-stop-crawler-dashboard). Saat booth beroperasi 100% offline, jangan jalankan kedua daemon ini. Contoh unit systemd learner tersedia di `scripts/jarvis-learner.service`.
 
+## Kamera dan Kontrol Tangan
+
+Saat HUD dimuat, browser meminta izin kamera dan menampilkan feed webcam secara penuh (dicerminkan) di belakang HUD. Kamera dapat dinyalakan/dimatikan lewat tombol **KAMERA ON/OFF** di kanan atas. Bila kamera ditolak atau tidak ada, HUD tetap berjalan dengan latar `#050811` seperti sebelumnya. Pelacak tangan (MediaPipe HandLandmarker) dimuat dari `static/vendor/` — tanpa internet.
+
+| Aksi | Kontrol tangan | Mouse / sentuh / keyboard |
+| --- | --- | --- |
+| Bicara (push-to-talk) | Tahan kepalan tangan di depan kamera (2 frame konfirmasi), buka tangan untuk mengirim | Tahan **Spasi** atau tahan orb/area PTT, lepas untuk mengirim |
+| Geser JARVIS | Cubit (jempol + telunjuk) di atas orb, lalu gerakkan tangan | Seret tombol `✥` di tepi orb, atau **Shift + seret** orb |
+| Zoom JARVIS | Dua tangan direnggangkan/dirapatkan | Scroll roda mouse |
+| Reset posisi/zoom JARVIS | — | Klik dua kali tombol `✥` |
+| Pilih menu / tombol | Cubit saat kursor tangan berada di tombol (**Kamera**, dsb.) | Klik biasa |
+
+- Kursor tangan (lingkaran cyan/oranye) dan kerangka tangan digambar di lapisan atas HUD; chip **TANGAN** menampilkan status (`TANGAN SIAP`, `KEPALKAN TANGAN · BICARA`, `GESER JARVIS`, `CUBIT`, `2 TANGAN · ZOOM JARVIS`).
+- Kepalan tangan butuh dua frame berturut-turut untuk mulai/berhenti bicara, sehingga satu frame jitter atau kehilangan deteksi sesaat tidak memicu rekaman palsu atau memotong kalimat. Membuka tangan atau kehilangan tangan mengakhiri rekaman dan mengirim pertanyaan.
+- Rekaman mikrofon berjalan di `AudioWorklet` (`static/mic-worklet.js`) pada audio thread; bila browser tidak mendukung, HUD otomatis memakai `ScriptProcessorNode`. Rekaman audio tetap utuh walau main thread sibuk menjalankan hand tracking.
+- Mode kiosk (`start.bat --kiosk` / `bash scripts/start_kiosk.sh` / `run_jarvis.ps1 -Kiosk`) memakai `--use-fake-ui-for-media-stream` sehingga izin mikrofon dan kamera diterima otomatis. Di browser manual, izinkan kamera dan mikrofon saat diminta (atau klik **KAMERA ON/OFF** untuk mencoba lagi).
+- Posisi dan zoom JARVIS disimpan di `localStorage` browser agar bertahan setelah restart.
+- Untuk verifikasi otomatis/kiosk, `window.__jarvis` menyediakan diagnostik: `cameraActive`, `handTrackerReady`, `handTrackerPaused`, `handsDetected`, `handFistActive`, `handTalking`, `micMode`, `lastPttSeconds`, `orb`, serta `simulateHands(hands)` untuk menyuntikkan landmark tangan sintetis (tetap berfungsi meski kamera dimatikan, cocok untuk lingkungan tanpa webcam).
+
 ## Protokol WebSocket (`/ws`)
 
 Klien HUD dan server bertukar pesan JSON dan frame biner PCM16 little-endian mono di `ws://localhost:8000/ws`.
@@ -455,6 +476,11 @@ Bila tidak ada suara/energi cukup, STT kosong, atau durasi < 0,25 dtk, server me
 # Unit test (tanpa memuat model AI): konfigurasi, retrieval lokal & global,
 # prompt, cache FAQ/jawaban, pelatih indeks global, pembersih teks, protokol server
 .venv/bin/python -m unittest discover -s tests -v
+
+# Uji browser HUD (headless Chrome/Edge + paket websockets; otomatis dilewati
+# bila browser atau websockets tidak tersedia): kamera on/off, pause tracker,
+# pinch tombol kamera, simulateHands tanpa kamera, target zoom dua tangan
+.venv/bin/python -m unittest tests.test_hud_browser -v
 
 # Uji end-to-end nyata: Piper → WS → faster-whisper → Ollama → Piper
 .venv/bin/python scripts/smoke_test.py --url ws://127.0.0.1:8000/ws
@@ -616,9 +642,12 @@ Pastikan service Ollama aktif lebih dulu (`systemctl status ollama` atau `ollama
 ├── crawler_sources.json      # Sumber crawler ilmiah (opsional)
 ├── requirements.txt
 ├── static/
-│   ├── index.html            # HUD layar penuh
-│   ├── style.css             # Tema #050811 / #00F0FF, state styling
-│   ├── app.js                # Canvas orb, Web Audio, WebSocket, PTT, subtitle
+│   ├── index.html            # HUD layar penuh + kamera, tombol kamera, area PTT
+│   ├── style.css             # Tema #050811 / #00F0FF, state styling, chip tangan
+│   ├── app.js                # Canvas orb, Web Audio, WebSocket, PTT, kamera, gestur tangan
+│   ├── handtrack.js          # Pelacak tangan MediaPipe (modul ES, offline)
+│   ├── mic-worklet.js        # Perekam mikrofon AudioWorklet (audio thread)
+│   ├── vendor/               # MediaPipe Tasks Vision + wasm + hand_landmarker.task (lihat LICENSES.md)
 │   └── favicon.svg
 ├── scripts/
 │   ├── setup_models.py       # Unduh model STT, TTS, LLM (lintas platform)
@@ -652,6 +681,7 @@ Pastikan service Ollama aktif lebih dulu (`systemctl status ollama` atau `ollama
 ## Keamanan dan Privasi
 
 - Semua audio dan teks diproses di mesin lokal; tidak ada telemetri atau panggilan jaringan eksternal saat operasi offline.
+- Frame kamera dan landmark tangan diproses sepenuhnya di dalam browser dan tidak dikirim ke server maupun disimpan ke disk; hanya landmark tangan sesaat yang dipakai untuk gestur.
 - Audio pengunjung tidak ditulis ke disk; hanya disimpan sementara di memori sesi (maks. 30 dtk) dan dihapus setelah giliran selesai atau koneksi terputus.
 - Server bawaan mengikat `0.0.0.0:8000` agar mudah diakses dari mesin booth; bila tidak diperlukan akses jaringan, atur `"host": "127.0.0.1"` di `.config.json` dan jangan buka port ke internet publik.
 - Ollama berjalan di `127.0.0.1:11434` secara bawaan.
@@ -660,3 +690,5 @@ Pastikan service Ollama aktif lebih dulu (`systemctl status ollama` atau `ollama
 ## Lisensi
 
 Mengikuti `LICENSE` repositori ini.
+
+Aset pihak ketiga yang dibundel di `static/vendor/` tetap mengikuti lisensinya masing-masing — MediaPipe Tasks Vision dan model Hand Landmarker (Apache-2.0). Teks lisensi dan atribusinya ada di [`static/vendor/LICENSES.md`](static/vendor/LICENSES.md).

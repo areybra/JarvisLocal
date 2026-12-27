@@ -177,21 +177,33 @@ class CrawlerDB:
             ),
         ])
 
-    def due_sources(self, limit: int = 50) -> list[dict[str, Any]]:
+    def due_sources(self, limit: int = 50, ignore_schedule: bool = False) -> list[dict[str, Any]]:
         with self._lock:
             conn = self._connect()
             try:
-                rows = conn.execute(
-                    """SELECT source_id, name, source_type, rate_min_delay,
-                              max_items_per_cycle, total_fetched, total_new,
-                              total_duplicates, total_errors, status
-                       FROM sources
-                       WHERE enabled = 1
-                         AND (next_crawl IS NULL OR next_crawl <= ?)
-                       ORDER BY next_crawl IS NULL DESC, next_crawl ASC
-                       LIMIT ?""",
-                    (self._now_iso(), limit),
-                ).fetchall()
+                if ignore_schedule:
+                    rows = conn.execute(
+                        """SELECT source_id, name, source_type, rate_min_delay,
+                                  max_items_per_cycle, total_fetched, total_new,
+                                  total_duplicates, total_errors, status
+                           FROM sources
+                           WHERE enabled = 1
+                           ORDER BY source_id ASC
+                           LIMIT ?""",
+                        (limit,),
+                    ).fetchall()
+                else:
+                    rows = conn.execute(
+                        """SELECT source_id, name, source_type, rate_min_delay,
+                                  max_items_per_cycle, total_fetched, total_new,
+                                  total_duplicates, total_errors, status
+                           FROM sources
+                           WHERE enabled = 1
+                             AND (next_crawl IS NULL OR next_crawl <= ?)
+                           ORDER BY next_crawl IS NULL DESC, next_crawl ASC
+                           LIMIT ?""",
+                        (self._now_iso(), limit),
+                    ).fetchall()
                 return [
                     {
                         "source_id": r[0], "name": r[1], "source_type": r[2],
@@ -538,7 +550,9 @@ class HttpClient:
             except Exception as exc:
                 last_exc = exc
                 if attempt < self.max_retries - 1:
-                    await asyncio.sleep(1.0 + attempt)
+                    retry_delay = float(self.settings.get("retry_delay_seconds", 1.0))
+                    if retry_delay > 0:
+                        await asyncio.sleep(retry_delay * (1 + attempt))
         log.warning("Gagal mengambil %s setelah %d percobaan: %s",
                     url, self.max_retries, last_exc)
         return None
@@ -768,6 +782,8 @@ class ScientificCrawler:
         output_dir: str | Path | None = None,
         http: HttpClient | None = None,
         now_fn: Any = time.time,
+        ignore_schedule: bool = False,
+        no_delay: bool = False,
     ) -> None:
         self.config = config or {}
         self.sources_cfg = sources_cfg or {}
@@ -775,6 +791,12 @@ class ScientificCrawler:
         raw_settings = self.sources_cfg.get("settings") or {}
         if isinstance(raw_settings, dict):
             settings.update({k: v for k, v in raw_settings.items() if v is not None})
+        self.ignore_schedule = bool(ignore_schedule)
+        self.no_delay = bool(no_delay)
+        if self.no_delay:
+            settings["request_delay_seconds"] = 0.0
+            settings["retry_delay_seconds"] = 0.0
+            settings["page_delay_seconds"] = 0.0
         self.settings = settings
 
         self.db_path = Path(
@@ -800,7 +822,10 @@ class ScientificCrawler:
     def _limiter_for(self, source: dict[str, Any]) -> RateLimiter:
         sid = source["source_id"]
         if sid not in self._limiters:
-            delay = float(source.get("rate_min_delay") or self.settings.get("request_delay_seconds", 1.0))
+            if self.no_delay:
+                delay = 0.0
+            else:
+                delay = float(source.get("rate_min_delay") or self.settings.get("request_delay_seconds", 1.0))
             self._limiters[sid] = RateLimiter(delay)
         return self._limiters[sid]
 
@@ -961,7 +986,9 @@ class ScientificCrawler:
                 if next_cursor:
                     cursor = str(next_cursor)
                     page += 1
-                    await asyncio.sleep(0.2)
+                    page_delay = float(self.settings.get("page_delay_seconds", 0.2))
+                    if page_delay > 0:
+                        await asyncio.sleep(page_delay)
                 else:
                     # Untuk offset-based, cek apakah ada halaman berikutnya
                     page += 1
@@ -969,7 +996,9 @@ class ScientificCrawler:
                         break
                     if page > 10:  # batas aman per query
                         break
-                    await asyncio.sleep(0.2)
+                    page_delay = float(self.settings.get("page_delay_seconds", 0.2))
+                    if page_delay > 0:
+                        await asyncio.sleep(page_delay)
 
         return fetched, new_entries, duplicates, errors, all_entries
 
@@ -1085,7 +1114,7 @@ class ScientificCrawler:
 
         return fetched, new_entries, duplicates, errors, all_entries
 
-    async def run_cycle(self, retrain: bool = True) -> dict[str, Any]:
+    async def run_cycle(self, retrain: bool = True, ignore_schedule: bool | None = None) -> dict[str, Any]:
         """Jalankan satu siklus crawl semua sumber yang jadwalnya sudah tiba."""
         started_ts = float(self.now_fn())
         perf_start = time.perf_counter()
@@ -1093,7 +1122,8 @@ class ScientificCrawler:
         session_id = hashlib.sha1(now_iso.encode()).hexdigest()[:16]
 
         sources = self._load_sources()
-        due = self.db.due_sources(limit=len(sources))
+        force_all = self.ignore_schedule if ignore_schedule is None else bool(ignore_schedule)
+        due = self.db.due_sources(limit=len(sources), ignore_schedule=force_all)
         due_map = {s["source_id"]: s for s in due}
 
         self.db.create_session(session_id, len(due))
@@ -1189,7 +1219,9 @@ async def _async_main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument("--sources", default="crawler_sources.json", help="Berkas definisi sumber")
     parser.add_argument("--once", action="store_true", help="Satu siklus lalu keluar")
-    parser.add_argument("--interval", type=float, default=None, help="Jeda antarsiklus (detik)")
+    parser.add_argument("--interval", type=float, default=None, help="Jeda antarsiklus (detik); 0 = tanpa jeda")
+    parser.add_argument("--force", action="store_true", help="Crawl semua sumber tiap siklus (abaikan jadwal)")
+    parser.add_argument("--no-delay", action="store_true", help="Hilangkan semua jeda rate limit dan tidur antarsiklus")
     parser.add_argument("--cycles", type=int, default=None, help="Batas jumlah siklus")
     parser.add_argument("--db", default=None, help="Lokasi berkas state SQLite")
     parser.add_argument("--output-dir", default=None, help="Folder output JSONL")
@@ -1220,6 +1252,8 @@ async def _async_main(argv: list[str] | None = None) -> int:
         config, sources_cfg,
         db_path=args.db,
         output_dir=args.output_dir,
+        ignore_schedule=args.force,
+        no_delay=args.no_delay,
     )
 
     if args.dashboard:
@@ -1247,11 +1281,13 @@ async def _async_main(argv: list[str] | None = None) -> int:
             cycles_done += 1
             if args.once or (args.cycles is not None and cycles_done >= args.cycles):
                 break
-            interval = float(args.interval if args.interval is not None else crawler.settings.get("crawl_interval_hours", 24) * 3600.0)
+            if args.no_delay:
+                interval = 0.0
+            else:
+                interval = float(args.interval if args.interval is not None else crawler.settings.get("crawl_interval_hours", 24) * 3600.0)
             if interval > 0:
                 await asyncio.sleep(interval)
-            else:
-                break
+            # interval <= 0: lanjut siklus berikutnya tanpa jeda
     finally:
         await crawler.close()
     return 0

@@ -24,18 +24,26 @@
     connText: $("connText"),
     clock: $("clock"),
     pttZone: $("pttZone"),
+    cameraFeed: $("cameraFeed"),
+    handOverlay: $("handOverlay"),
+    cameraToggle: $("cameraToggle"),
+    cameraText: $("cameraText"),
+    handChip: $("handChip"),
+    handText: $("handText"),
+    orbHandle: $("orbHandle"),
+    handCursor: $("handCursor"),
   };
 
   const STATE_COPY = {
     IDLE: {
       label: "SISTEM SIAGA",
-      caption: "SISTEM SIAGA — TAHAN SPASI UNTUK BERTANYA",
-      sub: "Tekan dan tahan tombol Spasi, lalu ajukan pertanyaan Anda",
+      caption: "SISTEM SIAGA — TAHAN SPASI / KEPALKAN TANGAN UNTUK BERTANYA",
+      sub: "Tahan Spasi atau kepalkan tangan di depan kamera, lalu ajukan pertanyaan Anda",
     },
     LISTENING: {
       label: "MENDENGARKAN",
       caption: "MENDENGARKAN — SILAKAN BERBICARA",
-      sub: "Lepaskan tombol Spasi untuk mengirim pertanyaan",
+      sub: "Lepaskan Spasi atau buka kepalan tangan untuk mengirim pertanyaan",
     },
     THINKING: {
       label: "MEMPROSES",
@@ -90,6 +98,84 @@
 
   const clamp = (value, lo, hi) => Math.min(hi, Math.max(lo, value));
   const rgba = (color, alpha) => `rgba(${color[0]},${color[1]},${color[2]},${alpha})`;
+
+  // ---------------------------------------------------------------------------
+  // JARVIS orb transform (draggable / zoomable with hand or mouse)
+  // ---------------------------------------------------------------------------
+  const ORB_STORAGE_KEY = "jarvis_orb_transform_v1";
+  const DEFAULT_ORB = { x: 0.5, y: 0.4, zoom: 1 };
+  const orb = { ...DEFAULT_ORB };
+  let cameraActive = false;
+
+  function clampOrb() {
+    orb.x = clamp(Number(orb.x) || DEFAULT_ORB.x, 0.06, 0.94);
+    orb.y = clamp(Number(orb.y) || DEFAULT_ORB.y, 0.1, 0.9);
+    orb.zoom = clamp(Number(orb.zoom) || DEFAULT_ORB.zoom, 0.55, 2.3);
+  }
+
+  function loadOrbTransform() {
+    try {
+      const raw = localStorage.getItem(ORB_STORAGE_KEY);
+      if (!raw) return;
+      const saved = JSON.parse(raw);
+      if (saved && typeof saved === "object") {
+        if (Number.isFinite(Number(saved.x))) orb.x = Number(saved.x);
+        if (Number.isFinite(Number(saved.y))) orb.y = Number(saved.y);
+        if (Number.isFinite(Number(saved.zoom))) orb.zoom = Number(saved.zoom);
+      }
+    } catch (_) {
+      /* localStorage can be unavailable in kiosk/private mode */
+    }
+    clampOrb();
+  }
+
+  let orbSaveTimer = null;
+  function saveOrbTransform() {
+    clearTimeout(orbSaveTimer);
+    orbSaveTimer = setTimeout(() => {
+      try {
+        localStorage.setItem(ORB_STORAGE_KEY, JSON.stringify(orb));
+      } catch (_) {
+        /* noop */
+      }
+    }, 250);
+  }
+
+  function orbCenterPx() {
+    return { x: orb.x * view.w, y: orb.y * view.h };
+  }
+
+  function orbBasePx() {
+    return Math.min(view.w, view.h) * 0.135 * orb.zoom;
+  }
+
+  function syncOrbDom() {
+    const w = window.innerWidth;
+    const h = window.innerHeight;
+    const cx = orb.x * w;
+    const cy = orb.y * h;
+    const base = Math.min(w, h) * 0.135 * orb.zoom;
+    const rootStyle = document.documentElement.style;
+    rootStyle.setProperty("--orb-x", `${(orb.x * 100).toFixed(2)}%`);
+    rootStyle.setProperty("--orb-y", `${(orb.y * 100).toFixed(2)}%`);
+    rootStyle.setProperty("--orb-size", `${Math.max(120, Math.min(w, h) * 0.5 * orb.zoom)}px`);
+    if (ui.orbHandle) {
+      const radius = base * 1.72;
+      const hx = clamp(cx + radius * Math.cos(-Math.PI / 4), 18, w - 18);
+      const hy = clamp(cy + radius * Math.sin(-Math.PI / 4), 18, h - 18);
+      ui.orbHandle.style.left = `${hx}px`;
+      ui.orbHandle.style.top = `${hy}px`;
+    }
+  }
+
+  function setOrbTransform(x, y, zoom, persist = false) {
+    if (x !== null && x !== undefined) orb.x = x;
+    if (y !== null && y !== undefined) orb.y = y;
+    if (zoom !== null && zoom !== undefined) orb.zoom = zoom;
+    clampOrb();
+    syncOrbDom();
+    if (persist) saveOrbTransform();
+  }
 
   // ---------------------------------------------------------------------------
   // UI state
@@ -170,6 +256,8 @@
   let micSource = null;
   let micAnalyser = null;
   let micProc = null;
+  let micWorklet = null;
+  let micMode = "none";
   let micGain = null;
   let micReady = false;
   let micStarting = false;
@@ -180,6 +268,10 @@
   let captureChunks = [];
   let recording = false;
   let recordStart = 0;
+  let lastPttSeconds = 0;
+  let micSession = 0;
+  let micCollecting = false;
+  let micStopPending = null;
 
   let playCtx = null;
   let speechGain = null;
@@ -233,9 +325,48 @@
     }
   }
 
+  function onMicWorkletMessage(event) {
+    const message = event.data;
+    if (!message || typeof message !== "object") return;
+    if (message.type === "chunk") {
+      if (micCollecting && message.session === micSession && message.samples) {
+        captureChunks.push(message.samples);
+      }
+      return;
+    }
+    if (message.type === "stopped") {
+      if (message.session !== micSession) return;
+      micCollecting = false;
+      const pending = micStopPending;
+      micStopPending = null;
+      if (pending && pending.session === message.session) pending.finalize();
+    }
+  }
+
+  function startMicCapture() {
+    captureChunks = [];
+    micStopPending = null;
+    micSession += 1;
+    micCollecting = true;
+    if (micMode === "worklet" && micWorklet) {
+      micWorklet.port.postMessage({ type: "start", session: micSession });
+    }
+  }
+
+  function cancelMicCapture() {
+    const session = micSession;
+    captureChunks = [];
+    micCollecting = false;
+    micStopPending = null;
+    if (micMode === "worklet" && micWorklet) {
+      micWorklet.port.postMessage({ type: "stop", session });
+    }
+    micSession += 1;
+  }
+
   async function ensureMic() {
     if (micReady) {
-      if (micCtx && micCtx.state === "suspended") micCtx.resume().catch(() => {});
+      if (micCtx && micCtx.state === "suspended") await micCtx.resume().catch(() => {});
       return true;
     }
     if (micStarting) {
@@ -248,7 +379,7 @@
     micStarting = true;
     try {
       if (!micCtx) micCtx = makeAudioContext(TARGET_RATE);
-      if (micCtx.state === "suspended") micCtx.resume().catch(() => {});
+      if (micCtx.state === "suspended") await micCtx.resume().catch(() => {});
       micStream = await navigator.mediaDevices.getUserMedia({
         audio: {
           channelCount: 1,
@@ -266,15 +397,36 @@
       timeMic = new Uint8Array(micAnalyser.fftSize);
       micGain = micCtx.createGain();
       micGain.gain.value = 0; // avoid monitoring feedback
-      micProc = micCtx.createScriptProcessor(1024, 1, 1);
-      micProc.onaudioprocess = (event) => {
-        if (!recording) return;
-        const input = event.inputBuffer.getChannelData(0);
-        captureChunks.push(new Float32Array(input));
-      };
       micSource.connect(micAnalyser);
-      micSource.connect(micProc);
-      micProc.connect(micGain);
+      micMode = "script";
+      if (micCtx.audioWorklet && typeof AudioWorkletNode !== "undefined") {
+        try {
+          await micCtx.audioWorklet.addModule("/static/mic-worklet.js");
+          micWorklet = new AudioWorkletNode(micCtx, "jarvis-mic", {
+            numberOfInputs: 1,
+            numberOfOutputs: 1,
+            outputChannelCount: [1],
+          });
+          micWorklet.port.onmessage = onMicWorkletMessage;
+          micSource.connect(micWorklet);
+          micWorklet.connect(micGain);
+          micMode = "worklet";
+        } catch (error) {
+          console.warn("[Mic] AudioWorklet gagal, memakai ScriptProcessor:", error);
+          micWorklet = null;
+          micMode = "script";
+        }
+      }
+      if (micMode === "script") {
+        micProc = micCtx.createScriptProcessor(1024, 1, 1);
+        micProc.onaudioprocess = (event) => {
+          if (!micCollecting) return;
+          const input = event.inputBuffer.getChannelData(0);
+          captureChunks.push(new Float32Array(input));
+        };
+        micSource.connect(micProc);
+        micProc.connect(micGain);
+      }
       micGain.connect(micCtx.destination);
       micSampleRate = micCtx.sampleRate;
       micReady = true;
@@ -474,8 +626,21 @@
   let reconnectTimer = null;
   let everConnected = false;
   let pttHeld = false;
+  let keyPttHeld = false;
   let pointerHeld = false;
+  let handPttHeld = false;
   let pttPending = false;
+
+  function syncPttHeld() {
+    pttHeld = keyPttHeld || pointerHeld || handPttHeld;
+  }
+
+  function releaseHandTalk(send = true) {
+    if (!handPttHeld) return;
+    handPttHeld = false;
+    syncPttHeld();
+    if (send && !pttHeld) stopPTT();
+  }
 
   function setConnection(mode) {
     const copy = {
@@ -499,9 +664,11 @@
 
   function handleDisconnect() {
     recording = false;
-    captureChunks = [];
-    pttHeld = false;
+    cancelMicCapture();
+    keyPttHeld = false;
     pointerHeld = false;
+    handPttHeld = false;
+    syncPttHeld();
     serverSpeakingDone = true;
     playbackDoneSent = true;
     clearTimeout(playbackFallbackTimer);
@@ -605,7 +772,7 @@
         if (state === "LISTENING") {
           // Server menolak ptt_start (mis. giliran lain masih diproses): jangan stuck.
           recording = false;
-          captureChunks = [];
+          cancelMicCapture();
           serverSpeakingDone = true;
           playbackDoneSent = true;
           setState("IDLE");
@@ -656,11 +823,12 @@
       if (!ws || ws.readyState !== WebSocket.OPEN) return;
       clearSubtitles();
       resetTurnPlayback();
-      captureChunks = [];
       recording = true;
       recordStart = performance.now();
+      startMicCapture();
       if (!sendJSON({ type: "ptt_start" })) {
         recording = false;
+        cancelMicCapture();
         return;
       }
       setState("LISTENING");
@@ -669,10 +837,7 @@
     }
   }
 
-  function stopPTT() {
-    if (!recording || state !== "LISTENING") return;
-    recording = false;
-    const elapsed = (performance.now() - recordStart) / 1000;
+  function finalizePTT(elapsed) {
     const chunks = captureChunks;
     captureChunks = [];
     let total = 0;
@@ -682,7 +847,7 @@
       serverSpeakingDone = true;
       playbackDoneSent = true;
       setState("IDLE");
-      showToast("TAHAN TOMBOL SPASI SAAT BERBICARA");
+      showToast("TAHAN SPASI ATAU KEPALKAN TANGAN SAAT BERBICARA");
       return;
     }
     let samples = new Float32Array(total);
@@ -710,10 +875,25 @@
     }
   }
 
+  function stopPTT() {
+    if (!recording || state !== "LISTENING") return;
+    recording = false;
+    const elapsed = (performance.now() - recordStart) / 1000;
+    lastPttSeconds = elapsed;
+    if (micMode === "worklet" && micWorklet && micCollecting) {
+      const session = micSession;
+      micStopPending = { session, finalize: () => finalizePTT(elapsed) };
+      micWorklet.port.postMessage({ type: "stop", session });
+      return;
+    }
+    micCollecting = false;
+    finalizePTT(elapsed);
+  }
+
   function cancelListening() {
     if (!recording && state !== "LISTENING") return;
     recording = false;
-    captureChunks = [];
+    cancelMicCapture();
     sendJSON({ type: "ptt_cancel" });
     serverSpeakingDone = true;
     playbackDoneSent = true;
@@ -726,7 +906,8 @@
     if (target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA")) return;
     event.preventDefault();
     if (event.repeat) return;
-    pttHeld = true;
+    keyPttHeld = true;
+    syncPttHeld();
     primeAudioForGesture();
     startPTT();
   });
@@ -734,15 +915,20 @@
   document.addEventListener("keyup", (event) => {
     if (event.code !== "Space" && event.key !== " ") return;
     event.preventDefault();
-    pttHeld = false;
-    stopPTT();
+    keyPttHeld = false;
+    syncPttHeld();
+    if (!pttHeld) stopPTT();
   });
 
   ui.pttZone.addEventListener("pointerdown", (event) => {
     if (event.pointerType === "mouse" && event.button !== 0) return;
+    if (event.shiftKey) {
+      startOrbDrag(event);
+      return;
+    }
     event.preventDefault();
     pointerHeld = true;
-    pttHeld = true;
+    syncPttHeld();
     try {
       ui.pttZone.setPointerCapture(event.pointerId);
     } catch (_) {
@@ -755,23 +941,25 @@
   const endPointer = (event) => {
     if (!pointerHeld) return;
     pointerHeld = false;
-    pttHeld = false;
+    syncPttHeld();
     event.preventDefault();
-    stopPTT();
+    if (!pttHeld) stopPTT();
   };
   ui.pttZone.addEventListener("pointerup", endPointer);
   ui.pttZone.addEventListener("pointercancel", endPointer);
   ui.pttZone.addEventListener("lostpointercapture", () => {
     if (!pointerHeld) return;
     pointerHeld = false;
-    pttHeld = false;
-    stopPTT();
+    syncPttHeld();
+    if (!pttHeld) stopPTT();
   });
   ui.pttZone.addEventListener("contextmenu", (event) => event.preventDefault());
 
   window.addEventListener("blur", () => {
-    pttHeld = false;
+    keyPttHeld = false;
     pointerHeld = false;
+    handPttHeld = false;
+    syncPttHeld();
     if (state === "LISTENING" || recording) cancelListening();
   });
   document.addEventListener("visibilitychange", () => {
@@ -779,10 +967,489 @@
   });
 
   // ---------------------------------------------------------------------------
+  // Full-screen camera feed, hand tracking & gestures
+  // ---------------------------------------------------------------------------
+  let cameraStream = null;
+  let cameraStarting = false;
+  let cameraErrorShown = false;
+  let handTracker = null;
+  let handTrackerStarting = false;
+  let handTrackerFailed = false;
+  let singlePinchActive = false;
+  let hadHands = false;
+  const handCursorPos = { x: window.innerWidth / 2, y: window.innerHeight / 2 };
+  const handRuntime = {
+    pinch: { active: false, mode: "none", offsetX: 0, offsetY: 0 },
+    twoHand: { active: false, lastDist: 0 },
+    fist: { active: false, enterFrames: 0, releaseFrames: 0 },
+  };
+  // Two consecutive frames (~133 ms at 15 fps) confirm a fist or its release
+  // so a single jitter/missed frame neither records noise nor cuts speech.
+  const FIST_CONFIRM_FRAMES = 2;
+
+  function setCameraUI(mode) {
+    if (!ui.cameraToggle) return;
+    ui.cameraToggle.dataset.mode = mode;
+    ui.cameraToggle.setAttribute("aria-pressed", mode === "on" ? "true" : "false");
+    ui.cameraText.textContent =
+      mode === "on" ? "KAMERA ON" : mode === "loading" ? "MEMULAI KAMERA" : "KAMERA OFF";
+  }
+
+  function setHandStatus(mode, text) {
+    if (!ui.handChip) return;
+    ui.handChip.dataset.mode = mode;
+    if (ui.handText.textContent !== text) ui.handText.textContent = text;
+  }
+
+  function setHandCursor(x, y, visible, pinching) {
+    if (!ui.handCursor) return;
+    if (visible) {
+      ui.handCursor.style.left = `${x}px`;
+      ui.handCursor.style.top = `${y}px`;
+    }
+    ui.handCursor.dataset.visible = visible ? "true" : "false";
+    ui.handCursor.dataset.pinch = pinching ? "true" : "false";
+  }
+
+  function clearHandVisuals() {
+    setHandCursor(0, 0, false, false);
+    setHandStatus(cameraActive && handTracker ? "ready" : "off", cameraActive && handTracker ? "TANGAN SIAP" : "TANGAN OFF");
+  }
+
+  function resetHandGestureState() {
+    singlePinchActive = false;
+    hadHands = false;
+    handRuntime.pinch.active = false;
+    handRuntime.pinch.mode = "none";
+    handRuntime.twoHand.active = false;
+    handRuntime.twoHand.lastDist = 0;
+    handRuntime.fist.enterFrames = 0;
+    handRuntime.fist.releaseFrames = 0;
+    if (handRuntime.fist.active) {
+      handRuntime.fist.active = false;
+      releaseHandTalk();
+    }
+    clearHandVisuals();
+  }
+
+  async function startCamera(manual = false) {
+    if (cameraActive || cameraStarting) return cameraActive;
+    if (!ui.cameraFeed || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      setCameraUI("off");
+      if (manual) showToast("KAMERA TIDAK DIDUKUNG BROWSER INI");
+      return false;
+    }
+    cameraStarting = true;
+    handTrackerFailed = false;
+    setCameraUI("loading");
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        audio: false,
+        video: {
+          facingMode: "user",
+          width: { ideal: 1280 },
+          height: { ideal: 720 },
+        },
+      });
+      cameraStream = stream;
+      ui.cameraFeed.srcObject = stream;
+      ui.cameraFeed.muted = true;
+      await ui.cameraFeed.play().catch(() => {});
+      cameraActive = true;
+      document.body.dataset.camera = "on";
+      setCameraUI("on");
+      setHandStatus("loading", "MEMUAT TANGAN");
+      ensureHandTracking();
+      if (manual) showToast("KAMERA AKTIF — KONTROL TANGAN SIAP", 2600);
+      return true;
+    } catch (error) {
+      console.warn("[Camera] Tidak dapat mengakses kamera:", error?.name || error);
+      cameraActive = false;
+      document.body.dataset.camera = "off";
+      setCameraUI("off");
+      setHandStatus("off", "TANGAN OFF");
+      if (manual || !cameraErrorShown) {
+        cameraErrorShown = true;
+        showToast("KAMERA TIDAK TERSEDIA — MENGGUNAKAN TAMPILAN HUD", 4200);
+      }
+      return false;
+    } finally {
+      cameraStarting = false;
+    }
+  }
+
+  function stopCamera(manual = false) {
+    if (cameraStream) {
+      for (const track of cameraStream.getTracks()) {
+        try {
+          track.stop();
+        } catch (_) {
+          /* noop */
+        }
+      }
+      cameraStream = null;
+    }
+    if (ui.cameraFeed) ui.cameraFeed.srcObject = null;
+    cameraActive = false;
+    document.body.dataset.camera = "off";
+    setCameraUI("off");
+    if (handTracker && typeof handTracker.pause === "function") handTracker.pause();
+    resetHandGestureState();
+    if (manual) showToast("KAMERA DIMATIKAN", 2200);
+  }
+
+  function toggleCamera() {
+    if (cameraStarting) return;
+    if (cameraActive) stopCamera(true);
+    else startCamera(true);
+  }
+
+  async function ensureHandTracking() {
+    if (!cameraActive) return;
+    if (handTracker) {
+      if (handTracker.paused) handTracker.resume();
+      setHandStatus("ready", "TANGAN SIAP");
+      return;
+    }
+    if (handTrackerStarting || handTrackerFailed) return;
+    handTrackerStarting = true;
+    setHandStatus("loading", "MEMUAT TANGAN");
+    try {
+      const mod = await import("/static/handtrack.js");
+      const tracker = await mod.createHandTracker({
+        video: ui.cameraFeed,
+        overlayCanvas: ui.handOverlay,
+        onFrame: onHandsFrame,
+      });
+      handTracker = tracker;
+      if (!cameraActive) {
+        tracker.pause();
+        setHandStatus("off", "TANGAN OFF");
+        return;
+      }
+      setHandStatus("ready", "TANGAN SIAP");
+    } catch (error) {
+      console.warn("[Hands] Gagal memuat pelacak tangan:", error);
+      handTrackerFailed = true;
+      setHandStatus("off", "TANGAN OFF");
+      showToast("KONTROL TANGAN TIDAK TERSEDIA — GUNAKAN MOUSE / SENTUH", 4200);
+    } finally {
+      handTrackerStarting = false;
+    }
+  }
+
+  // ---- hand gesture engine --------------------------------------------------
+  function computeHandMetrics(hand) {
+    const s = hand.screen;
+    const pinchDist = Math.hypot(s[4].x - s[8].x, s[4].y - s[8].y);
+    const palmDist = Math.hypot(s[0].x - s[9].x, s[0].y - s[9].y) || 1;
+    return {
+      ratio: pinchDist / palmDist,
+      point: { x: (s[4].x + s[8].x) / 2, y: (s[4].y + s[8].y) / 2 },
+      palm: { x: s[9].x, y: s[9].y },
+      index: { x: s[8].x, y: s[8].y },
+    };
+  }
+
+  // A fist folds all four fingers so each fingertip sits closer to the wrist
+  // than its PIP joint. "Relaxed" is hysteresis to keep talk active briefly.
+  function isFistHand(hand, relaxed = false) {
+    const s = hand && hand.screen;
+    if (!s || s.length < 21) return false;
+    const wrist = s[0];
+    const fingers = [
+      [6, 8],
+      [10, 12],
+      [14, 16],
+      [18, 20],
+    ];
+    let folded = 0;
+    for (const [pip, tip] of fingers) {
+      const pipDist = Math.hypot(s[pip].x - wrist.x, s[pip].y - wrist.y);
+      const tipDist = Math.hypot(s[tip].x - wrist.x, s[tip].y - wrist.y);
+      if (tipDist < pipDist * 0.96) folded += 1;
+    }
+    return relaxed ? folded >= 3 : folded === 4;
+  }
+
+  function setHandFistTalk(active) {
+    if (handRuntime.fist.active === active) return;
+    handRuntime.fist.active = active;
+    handRuntime.fist.enterFrames = 0;
+    handRuntime.fist.releaseFrames = 0;
+    handPttHeld = active;
+    syncPttHeld();
+    if (active) {
+      primeAudioForGesture();
+      startPTT();
+    } else if (!pttHeld) {
+      stopPTT();
+    }
+  }
+
+  function updateHandFist(isFist) {
+    const fist = handRuntime.fist;
+    if (isFist) {
+      fist.releaseFrames = 0;
+      if (fist.active) return;
+      fist.enterFrames += 1;
+      if (fist.enterFrames >= FIST_CONFIRM_FRAMES) setHandFistTalk(true);
+      return;
+    }
+    fist.enterFrames = 0;
+    if (!fist.active) {
+      fist.releaseFrames = 0;
+      return;
+    }
+    fist.releaseFrames += 1;
+    if (fist.releaseFrames >= FIST_CONFIRM_FRAMES) setHandFistTalk(false);
+  }
+
+  function handClickableAt(x, y) {
+    if (!document.elementsFromPoint) return null;
+    const stack = document.elementsFromPoint(x, y);
+    for (const el of stack) {
+      if (!el || !el.closest) continue;
+      const target = el.closest("[data-hand-click]");
+      if (target && !target.disabled) return target;
+    }
+    return null;
+  }
+
+  function beginHandPinch(point) {
+    const pinch = handRuntime.pinch;
+    pinch.active = true;
+    pinch.mode = "none";
+
+    const clickable = handClickableAt(point.x, point.y);
+    if (clickable) {
+      pinch.mode = "click";
+      try {
+        clickable.click();
+      } catch (_) {
+        /* noop */
+      }
+      return;
+    }
+
+    const center = orbCenterPx();
+    const hitRadius = Math.max(90, orbBasePx() * 1.95);
+    const distanceToOrb = Math.hypot(point.x - center.x, point.y - center.y);
+
+    if (distanceToOrb <= hitRadius) {
+      pinch.mode = "drag-jarvis";
+      pinch.offsetX = center.x - point.x;
+      pinch.offsetY = center.y - point.y;
+    }
+  }
+
+  function updateHandPinch(point) {
+    const pinch = handRuntime.pinch;
+    if (!pinch.active) return;
+    if (pinch.mode === "drag-jarvis") {
+      const w = view.w || window.innerWidth;
+      const h = view.h || window.innerHeight;
+      const centerX = point.x + pinch.offsetX;
+      const centerY = point.y + pinch.offsetY;
+      setOrbTransform(centerX / w, centerY / h, null, false);
+    }
+  }
+
+  function endHandPinch(save = true) {
+    const pinch = handRuntime.pinch;
+    const wasDragging = pinch.mode === "drag-jarvis";
+    pinch.active = false;
+    pinch.mode = "none";
+    if (wasDragging && save) saveOrbTransform();
+  }
+
+  let lastHandCount = 0;
+
+  function onHandsFrame(hands, options = {}) {
+    const count = hands.length;
+    lastHandCount = count;
+    const simulate = Boolean(options && options.simulate);
+    if (!cameraActive && !simulate) return;
+    const wasCameraActive = cameraActive;
+
+    if (count === 0) {
+      if (singlePinchActive || handRuntime.pinch.active) endHandPinch(true);
+      singlePinchActive = false;
+      hadHands = false;
+      handRuntime.twoHand.active = false;
+      handRuntime.twoHand.lastDist = 0;
+      updateHandFist(false);
+      clearHandVisuals();
+      return;
+    }
+
+    // A clenched fist (one hand) is push-to-talk: hold to speak, open to send.
+    const fist = hands.some((hand) => isFistHand(hand, handRuntime.fist.active));
+    updateHandFist(fist);
+
+    if (handRuntime.fist.active || fist) {
+      if (singlePinchActive || handRuntime.pinch.active) endHandPinch(true);
+      singlePinchActive = false;
+      handRuntime.twoHand.active = false;
+      handRuntime.twoHand.lastDist = 0;
+      const palm = computeHandMetrics(hands[0]).palm;
+      if (!hadHands) {
+        handCursorPos.x = palm.x;
+        handCursorPos.y = palm.y;
+      }
+      hadHands = true;
+      handCursorPos.x += (palm.x - handCursorPos.x) * 0.55;
+      handCursorPos.y += (palm.y - handCursorPos.y) * 0.55;
+      if (wasCameraActive && !cameraActive) return;
+      if (handRuntime.fist.active) {
+        setHandCursor(handCursorPos.x, handCursorPos.y, true, true);
+        setHandStatus("talk", "KEPALKAN TANGAN · BICARA");
+      }
+      return;
+    }
+
+    if (count >= 2) {
+      if (singlePinchActive || handRuntime.pinch.active) endHandPinch(true);
+      singlePinchActive = false;
+      const a = computeHandMetrics(hands[0]);
+      const b = computeHandMetrics(hands[1]);
+      const dist = Math.hypot(a.palm.x - b.palm.x, a.palm.y - b.palm.y);
+      const midX = (a.palm.x + b.palm.x) / 2;
+      const midY = (a.palm.y + b.palm.y) / 2;
+      if (!hadHands) {
+        handCursorPos.x = midX;
+        handCursorPos.y = midY;
+      }
+      hadHands = true;
+      setHandCursor(midX, midY, true, false);
+
+      if (!handRuntime.twoHand.active) {
+        handRuntime.twoHand.active = true;
+        handRuntime.twoHand.lastDist = dist;
+      } else {
+        const delta = dist - handRuntime.twoHand.lastDist;
+        handRuntime.twoHand.lastDist = dist;
+        if (Math.abs(delta) > 0.25) {
+          const factor = Math.exp(delta * 0.0038);
+          setOrbTransform(null, null, orb.zoom * factor, true);
+        }
+      }
+      setHandStatus("two", "2 TANGAN · ZOOM JARVIS");
+      return;
+    }
+
+    // Exactly one open hand: pinch cursor / drag JARVIS.
+    handRuntime.twoHand.active = false;
+    handRuntime.twoHand.lastDist = 0;
+    const metrics = computeHandMetrics(hands[0]);
+    let pinching = singlePinchActive;
+    if (!pinching && metrics.ratio < 0.42) pinching = true;
+    else if (pinching && metrics.ratio > 0.62) pinching = false;
+
+    const pointer = pinching ? metrics.point : metrics.index;
+    if (!hadHands) {
+      handCursorPos.x = pointer.x;
+      handCursorPos.y = pointer.y;
+    }
+    hadHands = true;
+    handCursorPos.x += (pointer.x - handCursorPos.x) * 0.55;
+    handCursorPos.y += (pointer.y - handCursorPos.y) * 0.55;
+
+    if (pinching && !singlePinchActive) beginHandPinch(handCursorPos);
+    else if (pinching && singlePinchActive) updateHandPinch(handCursorPos);
+    else if (!pinching && singlePinchActive) endHandPinch(true);
+
+    if (wasCameraActive && !cameraActive) {
+      // A pinch clicked the camera toggle; stopCamera() already reset the UI.
+      endHandPinch(false);
+      singlePinchActive = false;
+      hadHands = false;
+      return;
+    }
+
+    singlePinchActive = pinching;
+    setHandCursor(handCursorPos.x, handCursorPos.y, true, pinching && handRuntime.pinch.mode !== "none");
+
+    const mode = handRuntime.pinch.mode;
+    let label = "1 TANGAN · SIAP";
+    if (mode === "drag-jarvis") label = "GESER JARVIS";
+    else if (mode === "click") label = "PILIH MENU";
+    else if (pinching) label = "CUBIT";
+    setHandStatus("tracking", label);
+  }
+
+  // ---- orb pointer / wheel controls ----------------------------------------
+  let orbDrag = null;
+  function startOrbDrag(event) {
+    if (event.pointerType === "mouse" && event.button !== 0) return;
+    event.preventDefault();
+    event.stopPropagation();
+    const cx = orb.x * window.innerWidth;
+    const cy = orb.y * window.innerHeight;
+    orbDrag = {
+      pointerId: event.pointerId,
+      offsetX: cx - event.clientX,
+      offsetY: cy - event.clientY,
+      captureEl: event.currentTarget,
+    };
+    ui.orbHandle.classList.add("dragging");
+    try {
+      event.currentTarget.setPointerCapture(event.pointerId);
+    } catch (_) {
+      /* noop */
+    }
+  }
+  window.addEventListener("pointermove", (event) => {
+    if (!orbDrag || event.pointerId !== orbDrag.pointerId) return;
+    const w = window.innerWidth || 1;
+    const h = window.innerHeight || 1;
+    setOrbTransform(
+      (event.clientX + orbDrag.offsetX) / w,
+      (event.clientY + orbDrag.offsetY) / h,
+      null,
+      false
+    );
+  });
+  const endOrbDrag = (event) => {
+    if (!orbDrag || event.pointerId !== orbDrag.pointerId) return;
+    const drag = orbDrag;
+    orbDrag = null;
+    ui.orbHandle.classList.remove("dragging");
+    try {
+      drag.captureEl.releasePointerCapture(event.pointerId);
+    } catch (_) {
+      /* noop */
+    }
+    saveOrbTransform();
+  };
+  window.addEventListener("pointerup", endOrbDrag);
+  window.addEventListener("pointercancel", endOrbDrag);
+
+  if (ui.orbHandle) {
+    ui.orbHandle.addEventListener("pointerdown", startOrbDrag);
+    ui.orbHandle.addEventListener("dblclick", (event) => {
+      event.preventDefault();
+      setOrbTransform(DEFAULT_ORB.x, DEFAULT_ORB.y, DEFAULT_ORB.zoom, true);
+      showToast("POSISI JARVIS DIKEMBALIKAN", 2200);
+    });
+    ui.orbHandle.addEventListener("contextmenu", (event) => event.preventDefault());
+  }
+
+  window.addEventListener(
+    "wheel",
+    (event) => {
+      if (event.ctrlKey) return;
+      event.preventDefault();
+      setOrbTransform(null, null, orb.zoom * Math.exp(-event.deltaY * 0.0012), true);
+    },
+    { passive: false }
+  );
+
+  // ---------------------------------------------------------------------------
   // Canvas HUD renderer
   // ---------------------------------------------------------------------------
   const canvas = ui.canvas;
-  const ctx = canvas.getContext("2d", { alpha: false });
+  const ctx = canvas.getContext("2d", { alpha: true });
   const view = { w: 0, h: 0, dpr: 1 };
   let energy = 0;
   let energySlow = 0;
@@ -807,6 +1474,7 @@
     canvas.style.width = `${view.w}px`;
     canvas.style.height = `${view.h}px`;
     ctx.setTransform(view.dpr, 0, 0, view.dpr, 0, 0);
+    syncOrbDom();
   }
 
   function measureAnalyser(analyser, freq, time) {
@@ -902,36 +1570,50 @@
     const t = now / 1000;
     const w = view.w;
     const h = view.h;
-    const cx = w / 2;
-    const cy = h * 0.4;
-    const base = Math.min(w, h) * 0.135;
+    const cx = orb.x * w;
+    const cy = orb.y * h;
+    const base = Math.min(w, h) * 0.135 * orb.zoom;
     const pal = PALETTES[state] || PALETTES.IDLE;
     const e = energy;
     const eSlow = energySlow;
 
-    ctx.fillStyle = "#050811";
-    ctx.fillRect(0, 0, w, h);
+    ctx.clearRect(0, 0, w, h);
 
-    // ambient center glow
-    const bg = ctx.createRadialGradient(cx, cy, base * 0.2, cx, cy, Math.min(w, h) * 0.64);
-    bg.addColorStop(0, rgba(pal.main, 0.1 + e * 0.12));
-    bg.addColorStop(0.45, rgba(pal.second, 0.045 + e * 0.03));
-    bg.addColorStop(1, "rgba(5,8,17,0)");
-    ctx.fillStyle = bg;
-    ctx.fillRect(0, 0, w, h);
+    if (!cameraActive) {
+      ctx.fillStyle = "#050811";
+      ctx.fillRect(0, 0, w, h);
 
-    // drifting starfield
-    for (const star of stars) {
-      star.x += star.vx * dt;
-      star.y += star.vy * dt;
-      if (star.x < -0.02) star.x = 1.02;
-      if (star.x > 1.02) star.x = -0.02;
-      if (star.y < -0.02) star.y = 1.02;
-      if (star.y > 1.02) star.y = -0.02;
-      const twinkle = 0.5 + 0.5 * Math.sin(t * (0.4 + star.z) + star.phase);
-      ctx.fillStyle = rgba(pal.bright, 0.08 + twinkle * 0.24 * star.z);
+      // ambient center glow
+      const bg = ctx.createRadialGradient(cx, cy, base * 0.2, cx, cy, Math.min(w, h) * 0.64);
+      bg.addColorStop(0, rgba(pal.main, 0.1 + e * 0.12));
+      bg.addColorStop(0.45, rgba(pal.second, 0.045 + e * 0.03));
+      bg.addColorStop(1, "rgba(5,8,17,0)");
+      ctx.fillStyle = bg;
+      ctx.fillRect(0, 0, w, h);
+
+      // drifting starfield
+      for (const star of stars) {
+        star.x += star.vx * dt;
+        star.y += star.vy * dt;
+        if (star.x < -0.02) star.x = 1.02;
+        if (star.x > 1.02) star.x = -0.02;
+        if (star.y < -0.02) star.y = 1.02;
+        if (star.y > 1.02) star.y = -0.02;
+        const twinkle = 0.5 + 0.5 * Math.sin(t * (0.4 + star.z) + star.phase);
+        ctx.fillStyle = rgba(pal.bright, 0.08 + twinkle * 0.24 * star.z);
+        ctx.beginPath();
+        ctx.arc(star.x * w, star.y * h, star.size, 0, TAO);
+        ctx.fill();
+      }
+    } else {
+      // Camera mode: keep the backdrop visible, only add a local glow around the orb.
+      const halo = ctx.createRadialGradient(cx, cy, base * 0.2, cx, cy, base * 2.35);
+      halo.addColorStop(0, rgba(pal.main, 0.12 + e * 0.14));
+      halo.addColorStop(0.5, rgba(pal.second, 0.05 + e * 0.03));
+      halo.addColorStop(1, "rgba(5,8,17,0)");
+      ctx.fillStyle = halo;
       ctx.beginPath();
-      ctx.arc(star.x * w, star.y * h, star.size, 0, TAO);
+      ctx.arc(cx, cy, base * 2.35, 0, TAO);
       ctx.fill();
     }
 
@@ -1156,14 +1838,17 @@
   // Boot
   // ---------------------------------------------------------------------------
   function boot() {
+    loadOrbTransform();
     resizeCanvas();
     window.addEventListener("resize", resizeCanvas);
     updateClock();
     setInterval(updateClock, 1000);
     setState("IDLE");
     updateDock();
+    if (ui.cameraToggle) ui.cameraToggle.addEventListener("click", toggleCamera);
     connectWS();
     prewarmMicIfGranted();
+    startCamera();
     lastFrame = performance.now();
     requestAnimationFrame(frame);
   }
@@ -1185,8 +1870,41 @@
     get micReady() {
       return micReady;
     },
+    get micMode() {
+      return micMode;
+    },
+    get lastPttSeconds() {
+      return lastPttSeconds;
+    },
     get hasAudio() {
       return hasAudioThisTurn;
+    },
+    get cameraActive() {
+      return cameraActive;
+    },
+    get handTrackerReady() {
+      return Boolean(handTracker);
+    },
+    get handTrackerPaused() {
+      return Boolean(handTracker && handTracker.paused);
+    },
+    get handsDetected() {
+      return lastHandCount;
+    },
+    get handFistActive() {
+      return handRuntime.fist.active;
+    },
+    get handTalking() {
+      return handPttHeld;
+    },
+    get orb() {
+      return { x: orb.x, y: orb.y, zoom: orb.zoom };
+    },
+    // Diagnostic hook for kiosk/automated verification: feed synthetic hand landmarks.
+    simulateHands(hands) {
+      if (!Array.isArray(hands)) return false;
+      onHandsFrame(hands, { simulate: true });
+      return true;
     },
   };
 })();
